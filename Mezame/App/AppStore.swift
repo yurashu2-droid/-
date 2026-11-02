@@ -1,0 +1,208 @@
+import Foundation
+import SwiftUI
+
+/// One ring of the alarm, from the first sound to the cleared mini-game.
+struct RingSession: Identifiable, Equatable {
+    let id = UUID()
+    var alarmID: UUID?
+    var scenario: Scenario
+    var ringStart: Date
+    var snoozes: Int
+    var isTest: Bool
+}
+
+struct WakeResult: Equatable {
+    var scenario: Scenario
+    var ending: Ending
+    var elapsed: Double
+    var score: GameScore
+    var isNew: Bool
+    var recorded: Bool
+    var wokeAt: Date
+}
+
+enum Route: Hashable { case select, setup, collection }
+
+@MainActor
+final class AppStore: ObservableObject {
+    @Published private(set) var book: ScenarioBook?
+    @Published private(set) var plan: AlarmPlan
+    @Published private(set) var collection: EndingCollection
+    @Published var settings: AppSettings {
+        didSet { Repository.settings = settings; Haptics.enabled = settings.haptics }
+    }
+    @Published var ring: RingSession?
+    @Published var path: [Route] = []
+    @Published var errorMessage: String?
+    @Published var notice: String?
+    @Published var busy = false
+
+    let alarms = AlarmService()
+    let audio = AudioDirector()
+    private var observer: NSObjectProtocol?
+
+    init() {
+        plan = Repository.plan
+        collection = Repository.collection
+        settings = Repository.settings
+        if let url = Bundle.main.url(forResource: "scenarios", withExtension: "json"),
+           let data = try? Data(contentsOf: url) {
+            book = try? ScenarioBook.decode(data)
+        }
+        Haptics.enabled = settings.haptics
+    }
+
+    var scenarios: [Scenario] { book?.scenarios ?? [] }
+    var current: Scenario? { book?[plan.scenario] ?? scenarios.first }
+    func scenario(_ id: ScenarioID) -> Scenario? { book?[id] }
+
+    // MARK: lifecycle
+
+    func start() async {
+        alarms.observe()
+        observer = NotificationCenter.default.addObserver(forName: WakeMailbox.changed, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.openPendingWake() }
+        }
+        becameActive()
+    }
+
+    func becameActive() {
+        retireFinishedOneShot()
+        openPendingWake()
+    }
+
+    /// A one-time alarm that already rang should show as off.
+    private func retireFinishedOneShot() {
+        guard plan.enabled, plan.weekdays.isEmpty, let date = plan.oneShotDate, date < Date().addingTimeInterval(-60) else { return }
+        plan.enabled = false
+        plan.oneShotDate = nil
+        Repository.plan = plan
+    }
+
+    private func openPendingWake() {
+        guard ring == nil, let pending = WakeMailbox.pop(), let scenario = book?[pending.scenario] else { return }
+        alarms.silence(id: pending.alarmID)
+        path = []
+        ring = RingSession(alarmID: pending.alarmID, scenario: scenario, ringStart: pending.ringStart,
+                           snoozes: pending.snoozes, isTest: pending.isTest)
+    }
+
+    // MARK: alarm plan
+
+    @discardableResult
+    func save(_ proposed: AlarmPlan) async -> Bool {
+        guard let scenario = book?[proposed.scenario] else { return false }
+        busy = true
+        defer { busy = false }
+        let old = plan
+        var next = proposed
+        if next.weekdays.isEmpty { next.oneShotDate = nil }
+        alarms.cancel(id: old.id)
+        do {
+            next = try await alarms.schedule(next, scenario: scenario)
+            plan = next
+            Repository.plan = next
+            if next.enabled, let fire = next.nextFire() { notice = "\(Self.relative(fire))に鳴ります" }
+            return true
+        } catch {
+            // Put the previous alarm back so a failed edit never leaves the user without one.
+            if old.enabled, let oldScenario = book?[old.scenario] { _ = try? await alarms.schedule(old, scenario: oldScenario) }
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func choose(_ id: ScenarioID) async {
+        var next = plan
+        next.scenario = id
+        await save(next)
+    }
+
+    func setEnabled(_ on: Bool) async {
+        var next = plan
+        next.enabled = on
+        await save(next)
+    }
+
+    // MARK: rings
+
+    /// Plays the ring right now inside the app (nothing is recorded unless the setting allows it).
+    func testNow() {
+        guard let scenario = current else { return }
+        ring = RingSession(alarmID: nil, scenario: scenario, ringStart: Date(), snoozes: 0, isTest: true)
+    }
+
+    /// Registers a real system alarm 10 seconds from now, to check the lock-screen behaviour.
+    func testSystemAlarm() async {
+        guard let scenario = current else { return }
+        do {
+            try await alarms.scheduleOneShot(after: 10, scenario: scenario, isTest: true, snoozes: 0)
+            notice = "10秒後に鳴ります。画面をロックして待ってください。"
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    var canSnooze: Bool { (ring?.snoozes ?? 0) < WakeJudge.maxSnoozes }
+
+    func snooze() async {
+        guard let session = ring else { return }
+        audio.stopAll()
+        ring = nil
+        do {
+            try await alarms.scheduleOneShot(after: 300, scenario: session.scenario, isTest: session.isTest,
+                                             snoozes: session.snoozes + 1)
+            notice = "5分後にもう一度鳴ります（あと\(WakeJudge.maxSnoozes - session.snoozes - 1)回）"
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func finish(_ session: RingSession, score: GameScore) -> WakeResult? {
+        let now = Date()
+        let elapsed = now.timeIntervalSince(session.ringStart)
+        let rank = WakeJudge.rank(elapsed: elapsed, zones: session.scenario.zones, snoozes: session.snoozes)
+        guard let ending = session.scenario.ending(rank: rank) else { return nil }
+        let recorded = !session.isTest || settings.recordTests
+        var isNew = !collection.has(ending.id)
+        if recorded {
+            isNew = collection.record(ending: ending, scenario: session.scenario.id, at: now, elapsed: elapsed)
+            Repository.collection = collection
+        }
+        if let id = session.alarmID, WakeMailbox.registered(id: id)?.plan?.weekdays.isEmpty == true, id != plan.id {
+            WakeMailbox.remove(id)
+        }
+        return WakeResult(scenario: session.scenario, ending: ending, elapsed: elapsed, score: score,
+                          isNew: isNew, recorded: recorded, wokeAt: now)
+    }
+
+    func closeRing(showCollection: Bool = false) {
+        audio.stopAll()
+        ring = nil
+        path = showCollection ? [.collection] : []
+    }
+
+    func resetCollection() {
+        collection = EndingCollection()
+        Repository.collection = collection
+    }
+
+    // MARK: labels
+
+    static func relative(_ date: Date) -> String {
+        let cal = Calendar.current
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ja_JP")
+        f.dateFormat = "H:mm"
+        let day = cal.isDateInToday(date) ? "今日" : cal.isDateInTomorrow(date) ? "明日" : {
+            let d = DateFormatter(); d.locale = Locale(identifier: "ja_JP"); d.dateFormat = "M月d日(E)"; return d.string(from: date)
+        }()
+        return "\(day) \(f.string(from: date))"
+    }
+
+    func nextFireLabel(now: Date = Date()) -> String {
+        guard plan.enabled, let fire = plan.nextFire(after: now) else { return "アラームはオフです" }
+        let d = DateFormatter()
+        d.locale = Locale(identifier: "ja_JP")
+        d.dateFormat = "M月d日（E）"
+        let day = Calendar.current.isDateInToday(fire) ? "今日" : Calendar.current.isDateInTomorrow(fire) ? "明日" : ""
+        let mins = Int(fire.timeIntervalSince(now) / 60)
+        return "\(day) \(d.string(from: fire))・あと \(mins / 60)時間\(mins % 60)分"
+    }
+}

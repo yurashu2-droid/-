@@ -1,0 +1,181 @@
+{
+  "voices": {
+    "friend": "少年ヒーロー",
+    "dark": "荒々しい男",
+    "goddess": "女性AI",
+    "miko": "narrator",
+    "general": "落ち着いた叔父"
+  },
+  "scenarios": [
+    {
+      "id": "dark",
+      "title": "闇落ちからの目覚め",
+      "latin": "DARKNESS",
+      "tagline": "闇に呑まれたあなたを、幼馴染が拳で呼び戻す。",
+      "pitch": "「目ぇ覚ませよ！」幼馴染が、闇に呑まれたあなたを呼び戻す。",
+      "cast": "幼馴染・闇の声",
+      "minigame": "punch",
+      "length": 96,
+      "loopFrom": 60,
+      "zones": [20, 45, 90],
+      "cues": [
+        {"t": 2.0, "who": "闇の声", "voice": "dark", "fx": "dark", "text": "……このまま、眠っていろ。"},
+        {"t": 7.0, "who": "闇の声", "voice": "dark", "fx": "dark", "text": "もう何も、思い出さなくていい。"},
+        {"t": 13.0, "who": "幼馴染", "voice": "friend", "fx": "far", "text": "……おい。……聞こえるか。"},
+        {"t": 20.0, "who": "幼馴染", "voice": "friend", "fx": "near", "text": "目ぇ覚ませよ！"},
+        {"t": 26.0, "who": "闇の声", "voice": "dark", "fx": "dark", "text": "無駄だ。そいつはもう、俺のものだ。"},
+        {"t": 31.0, "who": "幼馴染", "voice": "friend", "fx": "near", "text": "うるせえ！ そいつを返せ！"},
+        {"t": 36.0, "who": "幼馴染", "voice": "friend", "fx": "near", "text": "お前、そんな奴じゃなかっただろ！"},
+        {"t": 47.0, "who": "幼馴染", "voice": "friend", "fx": "soft", "rate": 0.9, "text": "……なあ。"},
+        {"t": 50.0, "who": "幼馴染", "voice": "friend", "fx": "soft", "rate": 0.9, "text": "一緒に魔王倒すんじゃ、なかったのかよ……"},
+        {"t": 60.0, "who": "闇の声", "voice": "dark", "fx": "dark", "text": "……やめろ。その声を、聞かせるな。"},
+        {"t": 65.0, "who": "幼馴染", "voice": "friend", "fx": "near", "rate": 1.05, "text": "戻ってこい！！"},
+        {"t": 72.0, "who": "幼馴染", "voice": "friend", "fx": "near", "text": "頼む……起きてくれ……！"},
+        {"t": 78.0, "who": "闇の声", "voice": "dark", "fx": "dark", "text": "……眠れ。永遠に。"},
+        {"t": 87.0, "who": "幼馴染", "voice": "friend", "fx": "near", "rate": 1.05, "text": "目ぇ覚ませよ！！"}
+      ],
+      "endings": [
+        {"id": "dark_3", "rank": 3, "kanji": "還", "title": "自分で戻ってきた",
+         "hint": "闇の声がささやいている間に目覚める",
+         "quote": "……なんだよ。自分で戻ってこれたのか。",
+         "lines": [
+           {"who": "幼馴染", "voice": "friend", "text": "……なんだよ。自分で戻ってこれたのか。"},
+           {"who": "幼馴染", "voice": "friend", "text": "心配して損した。……おかえり。"}
+         ]},
+        {"id": "dark_2", "rank": 2, "kanji": "拳", "title": "拳の味",
+         "hint": "幼馴染の拳が届いたときに目覚める",
+         "quote": "痛ってぇ……でも、おかえり。",
+         "lines": [
+           {"who": "幼馴染", "voice": "friend", "text": "痛ってぇ……お前、石頭かよ。"},
+           {"who": "幼馴染", "voice": "friend", "text": "……でも、おかえり。"}
+         ]},
+        {"id": "dark_1", "rank": 1, "kanji": "約", "title": "泣き顔の約束",
+         "hint": "約束の言葉を聞いてから目覚める",
+         "quote": "一緒に魔王倒すって、約束しただろ。",
+         "lines": [
+           {"who": "幼馴染", "voice": "friend", "rate": 0.92, "text": "……バカ野郎。泣かせんなよ。"},
+           {"who": "幼馴染", "voice": "friend", "rate": 0.92, "text": "一緒に魔王倒すって、約束しただろ。"}
+         ]},
+        {"id": "dark_0", "rank": 0, "kanji": "魔", "title": "新しい魔王",
+         "hint": "最後まで目覚めない",
+         "quote": "さあ、始めようか。新しい夜を。",
+         "lines": [
+           {"who": "闇の声", "voice": "dark", "fx": "dark", "text": "……ようやく、静かになった。"},
+           {"who": "闇の声", "voice": "dark", "fx": "dark", "text": "さあ、始めようか。新しい夜を。"}
+         ]}
+      ]
+    },
+    {
+      "id": "isekai",
+      "title": "異世界転生",
+      "latin": "REBIRTH",
+      "tagline": "止まった心臓。女神の声。早く起きるほど、いい人生に。",
+      "pitch": "止まった心臓。女神の声。早く起きるほど、いい人生に生まれ変わる。",
+      "cast": "女神",
+      "minigame": "heartbeat",
+      "length": 96,
+      "loopFrom": 54,
+      "zones": [20, 45, 90],
+      "cues": [
+        {"t": 11.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "……聞こえますか。"},
+        {"t": 15.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "あなたの人生は、終わりました。"},
+        {"t": 21.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "……でも、まだ終わらせるには、惜しい魂です。"},
+        {"t": 28.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "これより、転生の儀を始めます。まずは、種族の選択から。"},
+        {"t": 36.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "次に職業。勇者、賢者、聖騎士……あ、商人もおすすめですよ。"},
+        {"t": 45.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "続いて、初期スキルですが……"},
+        {"t": 49.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "……あの、聞いてます？"},
+        {"t": 54.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "規約によると、寝ている魂は、自動で割り当てになるのですが……"},
+        {"t": 61.0, "who": "女神", "voice": "goddess", "fx": "halo", "rate": 1.1, "text": "起きてくださーい！ 転生の時間ですよー！"},
+        {"t": 70.0, "who": "女神", "voice": "goddess", "fx": "halo", "text": "あと三十秒で、自動転生になりますからね！"},
+        {"t": 81.0, "who": "女神", "voice": "goddess", "fx": "halo", "rate": 1.15, "text": "十、九、八、七、六……"},
+        {"t": 87.0, "who": "女神", "voice": "goddess", "fx": "halo", "rate": 1.1, "text": "ほんとに、起きてくださいってば！"}
+      ],
+      "endings": [
+        {"id": "isekai_3", "rank": 3, "kanji": "光", "title": "女神より先に",
+         "hint": "女神の説明が始まる前に目覚める",
+         "quote": "その目覚めの早さ、気に入りました。",
+         "lines": [
+           {"who": "女神", "voice": "goddess", "fx": "halo", "rate": 1.1, "text": "えっ、もう起きたんですか！？ まだ説明の途中……"},
+           {"who": "女神", "voice": "goddess", "fx": "halo", "text": "……いいでしょう。その目覚めの早さ、気に入りました。全部、持っていきなさい。"}
+         ]},
+        {"id": "isekai_2", "rank": 2, "kanji": "祝", "title": "祝福の転生",
+         "hint": "転生の儀の最中に目覚める",
+         "quote": "あなたは、勇者として生まれ変わります。",
+         "lines": [
+           {"who": "女神", "voice": "goddess", "fx": "halo", "text": "おめでとうございます。あなたは、勇者として生まれ変わります。"},
+           {"who": "女神", "voice": "goddess", "fx": "halo", "text": "いってらっしゃい。今度の人生は、寝坊しないでくださいね。"}
+         ]},
+        {"id": "isekai_1", "rank": 1, "kanji": "村", "title": "村人A",
+         "hint": "女神が困り始めてから目覚める",
+         "quote": "とりあえず、村人からどうぞ。",
+         "lines": [
+           {"who": "女神", "voice": "goddess", "fx": "halo", "text": "説明が長すぎましたね……ごめんなさい。"},
+           {"who": "女神", "voice": "goddess", "fx": "halo", "text": "とりあえず、村人からどうぞ。がんばれば、なんとかなります。"}
+         ]},
+        {"id": "isekai_0", "rank": 0, "kanji": "粘", "title": "スライム",
+         "hint": "最後まで目覚めない",
+         "quote": "スライムからどうぞ。ぷるぷる、がんばって。",
+         "lines": [
+           {"who": "女神", "voice": "goddess", "fx": "halo", "text": "時間切れです。"},
+           {"who": "女神", "voice": "goddess", "fx": "halo", "text": "……スライムからどうぞ。ぷるぷる、がんばって。"}
+         ]}
+      ]
+    },
+    {
+      "id": "hero",
+      "title": "英雄の目覚め",
+      "latin": "LEGEND",
+      "tagline": "千年の封印。祈る巫女と、名を叫ぶ民。",
+      "pitch": "千年の封印。祈る巫女と、名を叫ぶ民。城門が破られる前に。",
+      "cast": "巫女・老将・民衆",
+      "minigame": "seal",
+      "length": 96,
+      "loopFrom": 56,
+      "zones": [20, 45, 90],
+      "cues": [
+        {"t": 3.0, "who": "巫女", "voice": "miko", "fx": "cave", "text": "千年の眠りより……目覚めたまえ。"},
+        {"t": 9.0, "who": "巫女", "voice": "miko", "fx": "cave", "text": "我らが、英雄よ。"},
+        {"t": 16.0, "who": "老将", "voice": "general", "fx": "far", "text": "巫女様！ 敵が、城壁まで来ております！"},
+        {"t": 21.5, "who": "巫女", "voice": "miko", "fx": "cave", "text": "……まだです。もう少しだけ。"},
+        {"t": 28.0, "who": "民衆", "voice": "crowd", "fx": "crowd", "text": "英雄よ！ 英雄よ！"},
+        {"t": 36.0, "who": "巫女", "voice": "miko", "fx": "cave", "text": "聞こえますか。あなたを待つ、民の声が。"},
+        {"t": 44.0, "who": "老将", "voice": "general", "fx": "near", "text": "城門が破られた！ 総員、構えよ！"},
+        {"t": 50.0, "who": "巫女", "voice": "miko", "fx": "cave", "text": "どうか……もう一度だけ、この国を。"},
+        {"t": 62.0, "who": "老将", "voice": "general", "fx": "near", "text": "巫女様、お逃げください！"},
+        {"t": 66.0, "who": "巫女", "voice": "miko", "fx": "cave", "text": "いいえ。わたしは、ここで祈ります。"},
+        {"t": 72.0, "who": "民衆", "voice": "crowd", "fx": "crowd", "text": "英雄よ！ 英雄よ！"},
+        {"t": 80.0, "who": "巫女", "voice": "miko", "fx": "cave", "rate": 0.9, "text": "……目覚めて。お願い……"}
+      ],
+      "endings": [
+        {"id": "hero_3", "rank": 3, "kanji": "暁", "title": "夜明けの帰還",
+         "hint": "巫女の祈りが届いた瞬間に目覚める",
+         "quote": "敵が来る前に、夜が明けます。",
+         "lines": [
+           {"who": "巫女", "voice": "miko", "fx": "cave", "text": "……ああ。祈りが、届いた。"},
+           {"who": "巫女", "voice": "miko", "fx": "cave", "text": "おかえりなさい、英雄様。敵が来る前に、夜が明けます。"}
+         ]},
+        {"id": "hero_2", "rank": 2, "kanji": "名", "title": "名を呼ぶ声",
+         "hint": "民が英雄の名を呼ぶ声で目覚める",
+         "quote": "英雄が、目を覚まされたぞ！",
+         "lines": [
+           {"who": "老将", "voice": "general", "fx": "near", "text": "聞こえるか、皆の者！ 英雄が、目を覚まされたぞ！"},
+           {"who": "民衆", "voice": "crowd", "fx": "crowd", "text": "うおおおお！"}
+         ]},
+        {"id": "hero_1", "rank": 1, "kanji": "砦", "title": "最後の砦",
+         "hint": "城門が破られてから目覚める",
+         "quote": "さあ、剣を。ここが、最後の砦です。",
+         "lines": [
+           {"who": "巫女", "voice": "miko", "fx": "cave", "text": "……間に合った。"},
+           {"who": "巫女", "voice": "miko", "fx": "cave", "text": "さあ、剣を。ここが、最後の砦です。"}
+         ]},
+        {"id": "hero_0", "rank": 0, "kanji": "伝", "title": "伝説のまま",
+         "hint": "最後まで目覚めない",
+         "quote": "ならば、わたしが剣を取ります。",
+         "lines": [
+           {"who": "巫女", "voice": "miko", "fx": "cave", "text": "……英雄は、目覚めませんでした。"},
+           {"who": "巫女", "voice": "miko", "fx": "cave", "text": "ならば、わたしが剣を取ります。"}
+         ]}
+      ]
+    }
+  ]
+}

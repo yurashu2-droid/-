@@ -10,12 +10,21 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 30
+    # macOS arm64 runners are often short on capacity; try several images at once.
+    # Any one that gets a machine and has Xcode 26 produces the IPA.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Verify selected Xcode
+      - name: Select Xcode 26
         run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$X" ]; then echo "No Xcode 26 on ${{ matrix.os }}:"; ls /Applications | grep -i xcode; exit 1; fi
+          sudo xcode-select -s "$X/Contents/Developer"
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
       - name: Build and verify unsigned iPhone IPA
@@ -23,7 +32,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: MEZAME-unsigned-IPA
+          name: MEZAME-unsigned-IPA-${{ matrix.os }}
           path: |
             build/MEZAME-unsigned.ipa
             build/MEZAME-unsigned.ipa.sha256
@@ -33,7 +42,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MEZAME-build-logs
+          name: MEZAME-build-logs-${{ matrix.os }}
           path: build/*.log
           if-no-files-found: ignore
           retention-days: 7

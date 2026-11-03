@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master]
 permissions:
-  contents: read
+  contents: write  # publishes the IPA to the "latest" release so it downloads without a login
 concurrency:
   group: unsigned-ios-${{ github.ref }}
   cancel-in-progress: true
@@ -38,6 +38,16 @@ jobs:
             build/MEZAME-unsigned.ipa.sha256
           if-no-files-found: error
           retention-days: 7
+      - name: Publish IPA to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/MEZAME-unsigned.ipa build/MEZAME.ipa
+          NOTES="commit ${GITHUB_SHA::7} / ${{ matrix.os }} / $(date -u +%Y-%m-%dT%H:%MZ)"
+          # Two matrix jobs may race to create it; whichever loses just uploads.
+          gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "MEZAME 最新ビルド" --notes "$NOTES" || true
+          gh release edit latest --notes "$NOTES"
+          gh release upload latest build/MEZAME.ipa --clobber
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4

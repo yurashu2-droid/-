@@ -56,7 +56,11 @@ python -I Tools\generate_project.py   # リソースを増やしたり減らし�
 
 このリポジトリをGitHubに置き、**Actions → Build unsigned iOS IPA → Run workflow** を実行します。`main` か `master` にpushしたときも自動で走ります。
 
-成功すると **Artifacts → MEZAME-unsigned-IPA** に `MEZAME-unsigned.ipa` ができます。それをiLoaderで署名してインストールしてください。
+成功すると、最新のIPAが次のURLに置かれます。ログインなしでダウンロードできます。iLoaderで署名してインストールしてください。
+
+https://github.com/yurashu2-droid/-/releases/download/latest/MEZAME.ipa
+
+（同じものが **Artifacts → MEZAME-unsigned-IPA** にも7日間残ります。こちらはダウンロードにログインが必要です）
 
 Macがある場合は `bash Tools/build_unsigned.sh` でも作れます。Xcode 26以降が必要です。
 

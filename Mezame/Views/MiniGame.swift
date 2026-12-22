@@ -21,11 +21,11 @@ final class MiniGame: ObservableObject {
     /// seal: where the glowing crack can appear, as fractions of the ring picture (stone, blade, chains).
     static let cracks = [(196, 408), (152, 428), (244, 430), (112, 440), (284, 440), (195, 350), (92, 317), (306, 285)]
         .map { CGPoint(x: Double($0.0) / RingArt.size.width, y: Double($0.1) / RingArt.size.height) }
-    private let start = Pace.now
+    private let start = Date()
     private var timer: Timer?
     private var lastBeat = -1
     private var lastHitBeat = -99
-    private var lastMove = Pace.now
+    private var lastMove = Date()
     private weak var audio: AudioDirector?
     private var onDone: ((GameScore) -> Void)?
 
@@ -44,7 +44,7 @@ final class MiniGame: ObservableObject {
 
     func end() { timer?.invalidate(); timer = nil }
 
-    private var beats: Double { Pace.now.timeIntervalSince(start) / period }
+    private var beats: Double { Date().timeIntervalSince(start) / period }
 
     private func tick() {
         guard !done else { return }
@@ -60,7 +60,7 @@ final class MiniGame: ObservableObject {
             case .seal: break
             }
         }
-        if kind == .seal, Pace.now.timeIntervalSince(lastMove) > 1.4 { moveTarget() }
+        if kind == .seal, Date().timeIntervalSince(lastMove) > 1.4 { moveTarget() }
     }
 
     /// The button below the picture. For the seal it lands beside the crack, except with VoiceOver.
@@ -110,13 +110,6 @@ final class MiniGame: ObservableObject {
         if hits >= Self.timingGoal { finish() }
     }
 
-    #if DEBUG
-    /// A perfect hit whatever the beat says, for recordings.
-    func demoHit() {
-        if kind == .seal { tap(at: CGPoint(x: target.x * RingArt.size.width, y: target.y * RingArt.size.height), in: RingArt.size) } else { taps += 1; land(perfect: true) }
-    }
-    #endif
-
     private func sealTap(at point: CGPoint, in size: CGSize) {
         let tx = target.x * size.width, ty = target.y * size.height
         let onCrack = hypot(point.x - tx, point.y - ty) <= 46
@@ -138,9 +131,9 @@ final class MiniGame: ObservableObject {
     }
 
     private func moveTarget() {
-        lastMove = Pace.now
+        lastMove = Date()
         let next = Self.cracks.filter { $0 != target }.randomElement() ?? target
-        withAnimation(.spring(duration: 0.25).paced) { target = next }
+        withAnimation(.spring(duration: 0.25)) { target = next }
     }
 
     private func say(_ text: String) {
@@ -159,7 +152,7 @@ final class MiniGame: ObservableObject {
         case .seal: label = "命中 \(perfects) 回"
         }
         let score = GameScore(hits: hits, perfects: perfects, taps: taps, label: label)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9 * Pace.slow) { [weak self] in self?.onDone?(score) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in self?.onDone?(score) }
     }
 
     /// What is left to do, next to the button.

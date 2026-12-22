@@ -26,7 +26,7 @@ struct ResultView: View {
         .background { ZStack { palette.ground; Self.artTop(result, palette).frame(maxHeight: .infinity, alignment: .top) }.ignoresSafeArea() }
         .preferredColorScheme(.dark)
         .onAppear {
-            withAnimation(.spring(duration: 0.4, bounce: 0.35).delay(0.25).paced) { revealed = true }
+            withAnimation(.spring(duration: 0.4, bounce: 0.35).delay(0.25)) { revealed = true }
             shareImage = Self.render(result)
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: revealed) { _, _ in store.settings.haptics }

@@ -51,7 +51,7 @@ final class AudioDirector: ObservableObject {
         if !silent, let url = Bundle.main.url(forResource: "\(scenario.id.rawValue)_drama", withExtension: "m4a"),
            let player = try? AVAudioPlayer(contentsOf: url) {
             player.prepareToPlay()
-            player.currentTime = scenario.dramaTime(elapsed: Pace.now.timeIntervalSince(ringStart))
+            player.currentTime = scenario.dramaTime(elapsed: Date().timeIntervalSince(ringStart))
             player.play()
             drama = player
         }
@@ -62,7 +62,7 @@ final class AudioDirector: ObservableObject {
 
     private func tick() {
         guard let scenario else { return }
-        let target = scenario.dramaTime(elapsed: Pace.now.timeIntervalSince(ringStart))
+        let target = scenario.dramaTime(elapsed: Date().timeIntervalSince(ringStart))
         dramaTime = target
         guard let drama else { return }
         // Jump back into the loop when the file ends or drifts.

@@ -14,7 +14,7 @@ struct RingFlowView: View {
                 RingingView(session: session) { score in
                     store.audio.stopDrama()
                     if let r = store.finish(session, score: score) {
-                        withAnimation(.easeOut(duration: 0.25).paced) { result = r }
+                        withAnimation(.easeOut(duration: 0.25)) { result = r }
                         store.audio.playEnding(r.ending)
                     }
                 }
@@ -23,9 +23,6 @@ struct RingFlowView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        #if DEBUG
-        .overlay { if Demo.filming { TimeStrip() } }
-        #endif
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             #if DEBUG
@@ -62,7 +59,7 @@ struct RingingView: View {
             let bottom = max(safe.bottom - 8, 10)
             let small = size.height < 700, panel: CGFloat = small ? 312 : 356
             TimelineView(.periodic(from: .now, by: 0.1)) { _ in
-                let elapsed = max(0, Pace.now.timeIntervalSince(session.ringStart))
+                let elapsed = max(0, Date().timeIntervalSince(session.ringStart))
                 let stage = scenario.stage(elapsed: elapsed, snoozes: session.snoozes)
                 let palette = stage == 3 ? Palette.overslept : Palette.of(scenario.id)
                 VStack(spacing: 0) {
@@ -87,9 +84,6 @@ struct RingingView: View {
         .onAppear {
             store.audio.startDrama(scenario, ringStart: session.ringStart)
             game.begin(audio: store.audio, onDone: onCleared)
-            #if DEBUG
-            Demo.autoplay(game)
-            #endif
         }
         .onReceive(game.$done) { if $0 { call = Call(text: scenario.awake, last: true) } }
         .onDisappear { game.end() }
@@ -131,7 +125,7 @@ struct RingingView: View {
         let line = scenario.subtitle(at: store.audio.dramaTime).current
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                Outlined(text: Self.clock.string(from: Pace.now), font: Font.clockName, size: 70, fill: ink, line: halo, width: 8, tight: true)
+                Outlined(text: Self.clock.string(from: Date()), font: Font.clockName, size: 70, fill: ink, line: halo, width: 8, tight: true)
                     .padding(.top, 6)
                 Spacer()
                 VStack(alignment: .trailing, spacing: -2) {
@@ -146,7 +140,7 @@ struct RingingView: View {
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeOut(duration: 0.15).paced, value: line?.t)
+        .animation(.easeOut(duration: 0.15), value: line?.t)
         .allowsHitTesting(false)
     }
 
@@ -267,7 +261,7 @@ private struct StrikeButton: View {
                     .transition(.asymmetric(insertion: .scale(scale: 1.7).combined(with: .opacity), removal: .opacity))
             }
         }
-        .animation(.easeOut(duration: 0.12).paced, value: game.judgementTick)
+        .animation(.easeOut(duration: 0.12), value: game.judgementTick)
         .onTouchDown { _ in game.strike() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(scenario.strike)。\(scenario.strikeHint)")
@@ -303,12 +297,12 @@ private struct CutIn: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
-            withAnimation(.easeOut(duration: 0.14).paced) { open = true }
-            withAnimation(.spring(duration: 0.28, bounce: 0.3).delay(0.08).paced) { word = true }
+            withAnimation(.easeOut(duration: 0.14)) { open = true }
+            withAnimation(.spring(duration: 0.28, bounce: 0.3).delay(0.08)) { word = true }
             guard !call.last else { return }  // the last one stays until the ending takes over
-            try? await Task.sleep(for: .seconds(1.25 * Pace.slow))
-            withAnimation(.easeIn(duration: 0.16).paced) { open = false; word = false }
-            try? await Task.sleep(for: .seconds(0.2 * Pace.slow))
+            try? await Task.sleep(for: .seconds(1.25))
+            withAnimation(.easeIn(duration: 0.16)) { open = false; word = false }
+            try? await Task.sleep(for: .seconds(0.2))
             done()
         }
     }

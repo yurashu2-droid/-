@@ -200,7 +200,7 @@ private struct Turning: ViewModifier {
     func body(content: Content) -> some View {
         content
             .rotationEffect(.degrees(on ? 360 : 0))
-            .animation(still ? nil : .linear(duration: seconds).repeatForever(autoreverses: false).paced, value: on)
+            .animation(still ? nil : .linear(duration: seconds).repeatForever(autoreverses: false), value: on)
             .onAppear { on = !still }
     }
 }

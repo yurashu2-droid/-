@@ -49,9 +49,9 @@ Mezame/Services   AlarmKit／通知、アラームからの起動、音の再生
 Mezame/Views      画面：ホーム、物語選択、時刻設定、記録、鳴動中＋ミニゲーム、結末
 Mezame/Resources  scenarios.json、ドラマ音声、結末の音声、効果音、絵と書体
 Content           台本と画面の言葉（script.json）と、セリフ音声の元ファイル（voice/）
-Tools             音声・絵・書体・Xcodeプロジェクトの生成、画面の録画、IPAのビルドと検査
+Tools             音声・絵・書体・Xcodeプロジェクトの生成、画面写真の撮影、IPAのビルドと検査
 Docs              App Store提出用の文章と確認リスト
-Marketing         ショート動画の元データ（short01＝23秒、short02＝1週間・約60秒。各フォルダの `make.sh` で作り直せる）、アプリ画面の録画（footage）
+Marketing         ショート動画の元データ（short01＝23秒、short02＝1週間・約60秒。各フォルダの `make.sh` で作り直せる）、アプリの画面写真（footage）
 ```
 
 ## 音声を作り直す（Windows）
@@ -67,7 +67,7 @@ python -I Tools\generate_project.py   # リソースを増やしたり減らし�
 - 効果音はすべて `make_audio.py` の中で合成しています。外部の効果音素材は使っていません
 - セリフはCapCutの音声合成です。公開や配布をする前に、CapCut側の利用条件を確認してください
 
-## 絵・書体・画面の録画を作り直す
+## 絵・書体・画面写真を作り直す
 
 ```bash
 python3 Tools/make_art.py      # 結末・鳴っている画面・アイコンの絵（SVGから書き出す。名前の頭を渡すとその絵だけ）
@@ -75,7 +75,7 @@ python3 Tools/make_fonts.py    # 画面に出す文字だけを抜き出した�
 ```
 
 - 書体はShippori Mincho B1とGrenze Gotischです（SIL Open Font License 1.1、`Mezame/Resources/OFL.txt`）
-- `Marketing/footage.txt` を書き換えてpushすると、GitHubのMacがアプリを動かして録画し、`Marketing/footage` に保存します
+- `Marketing/footage.txt` を書き換えてpushすると、GitHubのMacがアプリを動かして画面写真を撮り、`Marketing/footage` に保存します
 
 ## iPhone用のIPAを作る
 

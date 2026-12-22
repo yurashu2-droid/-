@@ -2,8 +2,8 @@
 <link rel="stylesheet" href="../short01/node_modules/@fontsource/shippori-mincho-b1/800.css">
 <link rel="stylesheet" href="../short01/node_modules/@fontsource/zen-kaku-gothic-new/900.css">
 <style>@font-face{font-family:C;src:url(../../Mezame/Resources/GrenzeGotisch-ExtraBold.ttf)}html,body{margin:0;background:#000}canvas{display:block}</style>
-<script src="../short01/node_modules/gsap/dist/gsap.min.js"></script><script src="timeline.js"></script><script src="frames.js"></script></head><body><canvas id="c" width="1080" height="1920"></canvas>
-<script>
+<script src="../short01/node_modules/gsap/dist/gsap.min.js"></script><script src="timeline.js"></script></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="screen.js"></script><script>
 const W=1080,H=1920,T=TIMELINE,g=document.getElementById('c').getContext('2d'),BK='#0b0a10',BO='#f4f1fa',FAINT='#6f6a80';
 // 色はアプリの Palette と同じ
 const P={dark:{c:'#d3122a',d:'#7e0718',on:BO,name:'闇落ち'},isekai:{c:'#00a896',d:'#006f64',on:BK,name:'転生'},hero:{c:'#ffc21a',d:'#e58a00',on:BK,name:'英雄'},late:{c:'#6a1be0',d:'#4b0fae',on:BO}};
@@ -24,8 +24,6 @@ const IM={},art=n=>IM[n],load=(k,u)=>new Promise((ok,no)=>{const i=new Image();i
 const ART=n=>`../../Mezame/Resources/Assets.xcassets/Art/${n}.imageset/${n}.png`;
 /** 結末の絵。幅 w、上端 y */
 function ending(id,x,y,w,k=1){const h=w*1768/1326;g.drawImage(art(`end_${id}_back`),x,y,w,h);g.save();g.translate(x+w/2,y+h/2);g.scale(k,k);g.drawImage(art(`end_${id}`),-w/2,-h/2,w,h);g.restore()}
-const cache=new Map();
-async function frame(t,i){const f=FOOTAGE[i];if(!f)return null;const n=f.img[cl(Math.round(t*30)-f.first,0,f.img.length-1)],u=`frames/${f.clip}/${String(n).padStart(5,'0')}.jpg`;if(!cache.has(u)){const im=new Image();im.src=u;await im.decode();cache.set(u,im);if(cache.size>8)cache.delete(cache.keys().next().value)}return cache.get(u)}
 // --- 部品
 function tag(s,x,y,px,bg,ink,{al='left',rot=0,k=1}={}){g.save();g.font=fnt(px,'z');const w=g.measureText(s).width+px*.8,h=px*1.5;g.translate(x,y);g.rotate(rot);g.scale(k,k);const l=al=='left'?0:al=='right'?-w:-w/2;box(l,-h/2,w,h,bg);txt(s,l+w/2,px*.04,px,ink,{f:'z'});g.restore()}
 const slot=i=>[540+(i-3)*140,214],SW=128,SH=158;
@@ -35,14 +33,14 @@ function strip(t){box(-60,-60,W+120,372,BK);torn(316,true,BK);T.days.forEach((D,
   if(got){g.save();g.scale(lerp(1.5,1,p),lerp(1.5,1,p));box(-SW/2,-SH/2,SW,SH,q.c);txt(D.kanji,0,14,104,q.on);g.restore()}else{g.strokeStyle=cur?BO:'#3a3648';g.lineWidth=cur?6:3;g.strokeRect(-SW/2,-SH/2,SW,SH);txt('？',0,16,74,cur?BO:'#3a3648')}
   box(-26,-SH/2-24,52,48,got?BK:cur?BO:BK);txt(D.day,0,-SH/2,38,got?BO:cur?BK:FAINT,{f:'z'});g.restore()})}
 const PW=740,PH=PW*2622/1206,PX=(W-PW)/2,PY=356;
-/** 1日ぶん。端末の画面はアプリの録画そのもの */
-async function day(t,i){const D=T.days[i],w=t-D.wake,late=(!D.rank)&&t>=T.violet[i-5],p=late?P.late:P[D.story],im=await frame(t,i);
-  rays(540,880,t,p.c,p.d);if(!im)return;
+/** 1日ぶん。端末の画面は screen.js */
+async function day(t,i){const D=T.days[i],w=t-D.wake,late=(!D.rank)&&t>=T.violet[i-5],p=late?P.late:P[D.story];
+  rays(540,880,t,p.c,p.d);
   // 目覚めの一打で寄り、結末で少し戻す
   const slam=t-(D.wake-.9),z=slam<0?1:slam<.9?lerp(1,1.1,pr(slam,0,.16,'power4.out')):lerp(1.1,1.02,pr(w,0,.3,'power3.out'))+cl(w/3)*.03;
   g.save();g.translate(540,960);g.scale(z,z);g.translate(-540,-960);
   g.fillStyle=BK;rr(PX-15,PY-15,PW+30,PH+30,104);g.fill();g.strokeStyle=BO;g.lineWidth=5;rr(PX-15,PY-15,PW+30,PH+30,104);g.stroke();
-  g.save();rr(PX,PY,PW,PH,90);g.clip();g.drawImage(im,PX,PY,PW,PH);g.restore();
+  g.save();rr(PX,PY,PW,PH,90);g.clip();screen(D,t,PX,PY,PW);g.restore();
   // 指の当たったところ
   for(const[a,ax,ay]of D.taps||[]){const b=t-a;if(b<0||b>.3)continue;const u=PW/402,k=b/.3,x=ax==null?540:PX+ax*402*u,y=ax==null?PY+PH*.858:PY+(502.6-(1-ay)*480*402/390)*u;g.globalAlpha=1-k;g.beginPath();g.arc(x,y,40+110*pr(b,0,.3,'power3.out'),0,7);for(const[c,n]of[[BK,30],[BO,16]]){g.strokeStyle=c;g.lineWidth=n*(1-k)+3;g.stroke()}g.globalAlpha=1}
   g.restore();
@@ -78,6 +76,6 @@ window.draw=async t=>{g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;let sh=0;for(c
   const k=i?1:pr(t,D.t0,.2,'power3.out');g.save();g.translate(0,-380*(1-k));strip(t);g.restore();
   // 結末の漢字が札へ飛び込む
   const w=t-D.wake;if(w>.62&&w<.95){const f=pr(w,.62,.33,'power2.in'),[x,y]=slot(i),q=pal(D);txt(D.kanji,lerp(540,x,f),lerp(860,y+14,f)-120*Math.sin(f*3.14),lerp(430,104,f),q.on,{st:34,sc:q.c})}};
-(async()=>{const s0=document.scripts[document.scripts.length-1].textContent;await Promise.all(['m','z','c'].map(f=>document.fonts.load(fnt(80,f),s0+'月火水木金土日0123456789')));
-  const need=[];for(const s of ORDER)for(let k=0;k<4;k++)need.push(`end_${s}_${k}`,`end_${s}_${k}_back`);await Promise.all(need.map(n=>load(n,ART(n))));await draw(0);window.__ready=1})();
+(async()=>{const s0=document.scripts[document.scripts.length-1].textContent;await Promise.all(['m','z','c'].map(f=>document.fonts.load(fnt(80,f),s0+JSON.stringify(T.stories)+'月火水木金土日0123456789一二三四五六七八九十断たれた寝坊秒まであと割回分だけ寝る（）「」×！★')));
+  const need=[];for(const s of ORDER)for(let k=0;k<4;k++)need.push(`end_${s}_${k}`,`end_${s}_${k}_back`);await Promise.all([...need,...NEED].map(n=>load(n,ART(n))).concat(T.days.map(D=>load('res_'+D.clip,`results/${D.clip}.jpg`))));await draw(0);window.__ready=1})();
 </script></body></html>

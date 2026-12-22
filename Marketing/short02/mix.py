@@ -1,8 +1,8 @@
 """ショート動画2本目「1週間の目覚め」の音声とタイミング（timeline.json）を作る。
 
-画面はアプリの録画（../footage）。セリフの間と目覚める直前は実際の速さ、それ以外は早送りにするので、
-声とアプリの字幕が必ず合う。segs は [動画の秒, 鳴ってからの秒] の折れ線で、録画（Tools/record_app.sh）もこれに従う。
-目覚める秒は、最後の一打（0.9秒前）が拍に乗るように選ぶ（拳は1.2秒、鼓動は0.9秒ごと）。録画したあとにもう一度実行すると、叩く音が入る。
+画面は screen.js がこのタイミングどおりに描く。セリフの間と目覚める直前は実際の速さ、それ以外は早送り。
+segs は [動画の秒, 鳴ってからの秒] の折れ線、hits は叩く時刻（鳴ってからの秒）。
+目覚める秒は、最後の一打（0.9秒前）が拍に乗るように選ぶ（拳は1.2秒、鼓動は0.9秒ごと）。
 """
 import json, os, sys
 from pathlib import Path
@@ -11,7 +11,6 @@ os.environ.setdefault('USERPROFILE', '')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Tools'))
 import make_audio as A
 SR = A.SR; RT = 1.45; FF = .3; SLAM = .9  # アプリは条件達成の0.9秒後に結末へ切り替わる
-FOOT = Path(__file__).resolve().parent.parent / 'footage'
 
 def tight(x, gap=.24, part=slice(None)):
     """セリフの中の間を gap 秒までに詰める。part で区切りの一部だけを使う。"""
@@ -22,7 +21,9 @@ def tight(x, gap=.24, part=slice(None)):
         if i + 1 < len(s): out.append(np.zeros(max(0, int(min((s[i + 1] - b) / SR, gap) * SR) - int(.08 * SR))))
     return np.concatenate(out)
 
-tr = A.Track(80); T = dict(days=[], hits=[])
+BOOK = json.load(open(Path(__file__).resolve().parents[2] / 'Mezame/Resources/scenarios.json'))['scenarios']  # 画面の言葉はアプリのものをそのまま使う
+STORIES = {b['id']: {k: b[k] for k in ('zones', 'fates', 'late', 'marks', 'calls', 'awake', 'strike', 'strikeHint', 'snooze')} | dict(cues=[[c['t'], c['text']] for c in b['cues']]) for b in BOOK}
+tr = A.Track(80); T = dict(days=[], hits=[], stories=STORIES)
 def say(k, fx, at, gain=1.0, speed=1.0, gap=.24, part=slice(None), dur=None):
     """セリフを置き、終わる時刻を返す。"""
     if fx == 'crowd': c = A.crowd(k); d = dur or len(c) / SR
@@ -35,11 +36,16 @@ def bed(clip, at, dur, g, skip=6.0, a=.12, r=.25):
     x = clip[int(skip * SR):int((skip + dur) * SR)].copy(); t = np.arange(len(x)) / SR
     tr.add(at, x * np.minimum(1, t / a) * np.clip((dur - t) / r, 0, 1), g)
 
+CRACKS = [(196, 408), (152, 428), (244, 430), (112, 440), (284, 440), (195, 350), (92, 317), (306, 285)]  # MiniGame.swift と同じ
+def hits_for(story, sec):
+    """叩く時刻（鳴ってからの秒）。英雄の封印は、光るヒビの場所つき"""
+    if story != 'hero': return [[round(sec - SLAM - (4 - k) * dict(dark=1.2, isekai=.9)[story], 3)] for k in range(5)]
+    return [[round(sec - SLAM - (11 - k) * .29, 3), CRACKS[c][0] / 390, CRACKS[c][1] / 480] for k, c in enumerate([5, 0, 7, 1, 2, 6, 4, 5, 3, 7, 0, 2])]
+
 class Day:
     def __init__(s, name, clip, story, kanji, rank, sec, at, intro=.6):
-        log = FOOT / f'{clip}.json'; s.log = json.load(open(log)) if log.exists() else dict(taps=[])
         s.sec = sec; s.story = story; s.t0 = at; s.segs = [[at, 0], [at + intro, intro]]
-        s.d = dict(day=name, clip=clip, story=story, kanji=kanji, rank=rank, sec=int(sec), wake_sec=sec, t0=round(at, 3)); T['days'].append(s.d)
+        s.d = dict(day=name, clip=clip, story=story, kanji=kanji, rank=rank, sec=int(sec), t0=round(at, 3), hits=hits_for(story, sec)); T['days'].append(s.d)
         tr.add(max(0, at - .14), A.s_whoosh(.3), .3)
         for b in (0, .13, .26): tr.add(at + b, A.s_beep(.09, 1000), .5)
     now = property(lambda s: s.segs[-1][0])
@@ -61,7 +67,7 @@ class Day:
     def close(s, at):
         s.segs.append([at, s.sec + at - s.w]); s.d['segs'] = [[round(p, 3), round(q, 3)] for p, q in s.segs]; s.d['end'] = round(at, 3)
         x, y = zip(*s.segs); last = -9; hits = []
-        for q in s.log['taps']:
+        for q in s.d['hits']:
             v = float(np.interp(q[0], y, x))
             if v - last < .12 or v > s.w - SLAM - .05: continue
             last = v; hits.append([round(v, 3), *(q[1:3] if s.story == 'hero' else [])])

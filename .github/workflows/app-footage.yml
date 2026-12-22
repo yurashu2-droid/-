@@ -1,4 +1,4 @@
-# 本物のアプリ画面を録画し、Marketing/footage に保存する（動画とApp Store用スクリーンショットの素材）
+# 本物のアプリの画面写真を撮り、Marketing/footage に保存する（App Store用と見た目の確認用）
 name: Record app footage
 on:
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
     if: ${{ !cancelled() && github.ref_name != github.event.repository.default_branch }}  # 撮れた分だけでも保存する
     runs-on: ubuntu-latest
     permissions:
-      contents: write  # 録画を作業ブランチに保存する
+      contents: write  # 写真を作業ブランチに保存する
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ github.ref_name }}" }
@@ -53,5 +53,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Marketing/footage
           git diff --cached --quiet && exit 0
-          git commit -m "アプリ画面の録画を更新"
+          git commit -m "アプリの画面写真を更新"
           git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"

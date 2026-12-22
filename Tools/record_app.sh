@@ -35,7 +35,7 @@ xcrun simctl install "$UDID" build/Sim/Build/Products/Debug-iphonesimulator/MEZA
 launch() { xcrun simctl launch --terminate-running-process "$UDID" $APPID -AppleLanguages '(ja)' -AppleLocale ja_JP "$@" > /dev/null; }
 bar() { xcrun simctl status_bar "$UDID" override --time "$1" --batteryState discharging --batteryLevel 100 --cellularBars 4 --wifiBars 3; }
 
-week=(isekai_3:14 dark_2:24 hero_2:34 isekai_1:66 hero_1:78 isekai_0:91 dark_0:91)
+week=(isekai_3:14 dark_2:24 hero_2:34 isekai_1:66 hero_1:78 isekai_0:92 dark_0:92)
 have() { local IFS=,; echo "${week[*]:0:$1}"; }
 
 clip() {  # 名前 何日目(0-6) 物語 秒数
@@ -62,8 +62,8 @@ for c in "$@"; do
     wed) clip wed 2 hero 34 ;;
     thu) clip thu 3 isekai 66 ;;
     fri) clip fri 4 hero 78 ;;
-    sat) clip sat 5 isekai 91 ;;
-    sun) clip sun 6 dark 91 ;;
+    sat) clip sat 5 isekai 92 ;;
+    sun) clip sun 6 dark 92 ;;
     looks-dark|looks-isekai|looks-hero)
       s=${c#looks-}
       bar 6:30; mkdir -p "$OUT/looks"

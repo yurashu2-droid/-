@@ -5,3 +5,4 @@ DerivedData/
 xcuserdata/
 .DS_Store
 Content/voice_test/
+__pycache__/

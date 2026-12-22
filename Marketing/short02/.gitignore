@@ -5,3 +5,6 @@ timeline.js
 list.txt
 prev/
 *.mp4
+frames/
+frames.js
+frames.json

@@ -79,10 +79,10 @@ App内課金の手続きはAppleが行い、開発者が支払い情報を受け
 
 ```text
 MEZAME is an alarm app. To test without waiting for an alarm:
-1. Open the app and tap 「いま鳴らして試す」 on the home screen. The alarm story starts immediately.
-2. Tap in time with the shrinking ring 5 times to clear the mini-game and see the ending.
+1. Open the app and tap 「ためしに鳴らす」 (the large button at the bottom of the home screen). The alarm story starts immediately.
+2. Tap the large button at the bottom each time the two bars along its lower edge meet, 5 times, to clear the mini-game and see the ending.
 3. Settings (gear) > 「10秒後にシステムのアラームを鳴らす」 schedules a real AlarmKit alarm 10 seconds later.
-In-app purchases: Home > 「変える」, choose a locked story, then use the button at the bottom. Restore is in Settings.
+In-app purchases: Home > tap a locked story, then use the button at the bottom. Restore is in Settings.
 No account is needed.
 ```
 

@@ -98,7 +98,7 @@ private struct EndingWords: View {
                     .accessibilityLabel("星\(e.rank)つ")
             }
             .frame(height: 66)
-            Text("「\(e.quote)」").font(.mincho(20)).minimumScaleFactor(0.6).frame(height: 28).padding(.leading, -8)
+            Outlined(text: "「\(e.quote)」", size: 20, fill: palette.ink, line: .clear, width: 0, maxWidth: 344).frame(height: 28).padding(.leading, -9)
             Text("\(ResultView.clock(result.wokeAt))に\(result.scenario.awake)。鳴ってから\(Int(result.elapsed))秒。\(result.score.label)")
                 .font(.gothic(15, .bold)).monospacedDigit().minimumScaleFactor(0.7).frame(height: 28)
             HStack(spacing: 12) {

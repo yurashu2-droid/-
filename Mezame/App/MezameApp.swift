@@ -26,6 +26,17 @@ struct MezameApp: App {
 struct RootView: View {
     @EnvironmentObject private var store: AppStore
 
+    /// Whether the front screen needs a dark clock and battery. Decided once here: screens in a
+    /// navigation stack that each ask for their own colour scheme overrule one another.
+    private var darkClock: Bool {
+        switch store.path.last {
+        case .story(let id): Palette.of(id).darkStatus
+        case .setup: Palette.of(store.plan.scenario).isLight
+        case .collection: Palette.of(store.bookTab ?? store.plan.scenario).isLight
+        case nil: Palette.of(store.plan.scenario).darkStatus
+        }
+    }
+
     var body: some View {
         let palette = Palette.of(store.plan.scenario)
         ZStack {
@@ -47,6 +58,7 @@ struct RootView: View {
             }
         }
         .foregroundStyle(palette.ink)
+        .preferredColorScheme(darkClock ? .light : .dark)
         .fullScreenCover(item: $store.ring) { session in
             RingFlowView(session: session).environmentObject(store)
         }

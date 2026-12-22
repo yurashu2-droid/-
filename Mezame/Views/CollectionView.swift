@@ -2,10 +2,9 @@ import SwiftUI
 
 struct CollectionView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var tab: ScenarioID?
 
     var body: some View {
-        let current = tab ?? store.plan.scenario, palette = Palette.of(current)
+        let current = store.bookTab ?? store.plan.scenario, palette = Palette.of(current)
         VStack(spacing: 0) {
             TopBar(title: "結末の書", ruby: "集めた結末") {
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
@@ -18,7 +17,7 @@ struct CollectionView: View {
             HStack(spacing: 0) {
                 ForEach(store.scenarios) { s in
                     let on = s.id == current, colour = Palette.of(s.id)
-                    Button { withAnimation(.easeOut(duration: 0.2)) { tab = s.id } } label: {
+                    Button { withAnimation(.easeOut(duration: 0.2)) { store.bookTab = s.id } } label: {
                         VStack(spacing: 0) {
                             Text(s.short).font(.mincho(21))
                             Text("\(store.collection.found(in: s))/\(s.endings.count)").font(.gothic(13))
@@ -48,7 +47,7 @@ struct CollectionView: View {
         .foregroundStyle(palette.ink)
         .background(palette.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .preferredColorScheme(palette.isLight ? .light : .dark)
+        .onDisappear { store.bookTab = nil }
     }
 }
 

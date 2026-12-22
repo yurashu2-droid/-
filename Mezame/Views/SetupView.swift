@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SetupView: View {
     @EnvironmentObject private var store: AppStore
@@ -16,14 +17,15 @@ struct SetupView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     HStack(spacing: 4) {
-                        NumeralWheel(range: 0..<24, selection: $draft.hour, format: { "\($0)" })
+                        NumeralWheel(range: 0..<24, selection: $draft.hour, ink: palette.onMain, label: "時") { "\($0)" }.frame(width: 150)
                         Text(":").font(.clock(92)).offset(y: -6)
-                        NumeralWheel(range: 0..<60, selection: $draft.minute, format: { String(format: "%02d", $0) })
+                        NumeralWheel(range: 0..<60, selection: $draft.minute, ink: palette.onMain, label: "分") { String(format: "%02d", $0) }.frame(width: 150)
                     }
                     .foregroundStyle(palette.onMain)
                     .frame(maxWidth: .infinity).frame(height: 280)
                     .background(palette.main)
-                    .overlay(Rectangle().strokeBorder(palette.ink, lineWidth: 2))
+                    .clipped()
+                    .overlay(Rectangle().strokeBorder(palette.ink, lineWidth: 2).allowsHitTesting(false))
                     .padding(.top, 12)
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -72,7 +74,6 @@ struct SetupView: View {
         .foregroundStyle(palette.ink)
         .background(palette.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .preferredColorScheme(palette.isLight ? .light : .dark)
         .onAppear {
             if !loaded { draft = store.plan; loaded = true }
         }
@@ -95,48 +96,59 @@ struct SetupView: View {
     }
 }
 
-/// A snapping column of blackletter numerals.
-struct NumeralWheel: View {
+/// A column of blackletter numerals. The system picker does the turning; only its rows are ours.
+struct NumeralWheel: UIViewRepresentable {
     let range: Range<Int>
     @Binding var selection: Int
+    let ink: Color
+    let label: String
     let format: (Int) -> String
-    @State private var scrolled: Int?
 
-    private let row: CGFloat = 92
+    static let row: CGFloat = 96
 
-    var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            LazyVStack(spacing: 0) {
-                ForEach(range, id: \.self) { value in
-                    Text(format(value))
-                        .font(.clock(108))
-                        .frame(height: row)
-                        .frame(maxWidth: .infinity)
-                        .scrollTransition(.interactive, axis: .vertical) { view, phase in
-                            view.scaleEffect(1 - min(0.5, abs(phase.value) * 0.5))
-                                .opacity(1 - min(0.75, abs(phase.value) * 0.7))
-                        }
-                        .id(value)
-                }
-            }
-            .scrollTargetLayout()
+    func makeUIView(context: Context) -> Picker {
+        let picker = Picker()
+        picker.dataSource = context.coordinator
+        picker.delegate = context.coordinator
+        picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        picker.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        return picker
+    }
+
+    func updateUIView(_ picker: Picker, context: Context) {
+        context.coordinator.wheel = self
+        let row = selection - range.lowerBound
+        if picker.selectedRow(inComponent: 0) != row { picker.selectRow(row, inComponent: 0, animated: false) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    /// Without the grey band the system draws over the chosen row.
+    final class Picker: UIPickerView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            subviews.dropFirst().forEach { $0.isHidden = true }
         }
-        .contentMargins(.vertical, row, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $scrolled, anchor: .center)
-        .frame(width: 140, height: row * 3)
-        .onAppear { scrolled = selection }
-        .onChange(of: scrolled) { _, value in if let value { selection = value } }
-        .onChange(of: selection) { _, value in if scrolled != value { scrolled = value } }
-        .sensoryFeedback(.selection, trigger: scrolled)
-        .accessibilityElement()
-        .accessibilityLabel(format(selection))
-        .accessibilityAdjustableAction { dir in
-            switch dir {
-            case .increment: selection = min(range.upperBound - 1, selection + 1)
-            case .decrement: selection = max(range.lowerBound, selection - 1)
-            @unknown default: break
-            }
+    }
+
+    final class Coordinator: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
+        var wheel: NumeralWheel
+        init(_ wheel: NumeralWheel) { self.wheel = wheel }
+
+        func numberOfComponents(in pickerView: UIPickerView) -> Int { 1 }
+        func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int { wheel.range.count }
+        func pickerView(_ pickerView: UIPickerView, rowHeightForComponent component: Int) -> CGFloat { NumeralWheel.row }
+        func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
+            wheel.selection = wheel.range.lowerBound + row
+        }
+        func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
+            let label = view as? UILabel ?? UILabel()
+            label.font = UIFont(name: Font.clockName, size: 108) ?? .systemFont(ofSize: 90, weight: .black)
+            label.textAlignment = .center
+            label.textColor = UIColor(wheel.ink)
+            label.text = wheel.format(wheel.range.lowerBound + row)
+            label.accessibilityLabel = "\(wheel.range.lowerBound + row)\(wheel.label)"
+            return label
         }
     }
 }

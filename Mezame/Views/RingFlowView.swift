@@ -200,11 +200,13 @@ private struct Subtitle: View {
 
     var body: some View {
         let rows = Self.rows("「\(cue.text)」")
-        let size = min(rows.count == 1 ? 38 : 30, 356 / CGFloat(rows.map(\.count).max() ?? 1))
+        // The second row starts under the first letter, not under the bracket.
+        let widest = rows.enumerated().map { $1.count + min($0, 1) }.max() ?? 1
+        let size = min(rows.count == 1 ? 38 : 30, 360 / CGFloat(widest))
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 Outlined(text: row, size: size, fill: ink, line: halo, width: 10)
-                    .frame(height: size * 1.25)
+                    .frame(height: size * 1.25).padding(.leading, i == 0 ? 0 : size)
             }
         }
         .padding(.leading, -size * 0.45)  // the opening bracket hangs outside the margin

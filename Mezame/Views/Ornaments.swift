@@ -32,6 +32,18 @@ struct TornEdge: Shape {
     }
 }
 
+/// Hides the drawing behind the clock and battery at the top of the screen.
+struct StatusFade: View {
+    let height: CGFloat
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: height * 0.8)
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: height * 0.5)
+            Color.black
+        }
+    }
+}
+
 /// The story's magic circle, turning slowly.
 struct MagicCircle: View {
     let story: ScenarioID
@@ -55,7 +67,7 @@ struct EndingArt: View {
                 .scaleEffect(revealed ? 1 : 2.2)
                 .opacity(revealed ? 1 : 0)
         }
-        .aspectRatio(390.0 / 520, contentMode: .fit)
+        .aspectRatio(390.0 / 520, contentMode: .fill)
         .accessibilityHidden(true)
     }
 }

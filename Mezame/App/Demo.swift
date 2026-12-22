@@ -23,7 +23,7 @@ enum Demo {
     static func prepare() {
         guard active else { return }
         let clock = (args.string(forKey: "clock") ?? "6:30").split(separator: ":").compactMap { Int($0) }
-        let base = scene == "ring" ? ringStart : Date()
+        let base = scene == "ring" ? ringStart : Date().addingTimeInterval(-args.double(forKey: "at"))
         var shift = (clock[0] * 3600 + clock[1] * 60 - Int(base.timeIntervalSince1970) / 60 * 60 % 86400) % 86400
         if shift > 43200 { shift -= 86400 } else if shift < -43200 { shift += 86400 }
         NSTimeZone.default = TimeZone(secondsFromGMT: shift) ?? .current
@@ -39,13 +39,17 @@ enum Demo {
         }
         Repository.collection = collection
         try? FileManager.default.removeItem(at: logURL)
+        try? FileManager.default.removeItem(at: readyURL)
     }
 
     static func run(_ store: AppStore) async {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        defer { Task { try? await Task.sleep(for: .seconds(2)); try? Data().write(to: readyURL) } }
         switch scene {
-        case "collection": store.path = [.collection]
-        case "setup": store.path = [.setup]
-        case "offer": store.path = [.story(story)]
+        case "collection": withTransaction(instant) { store.path = [.collection] }
+        case "setup": withTransaction(instant) { store.path = [.setup] }
+        case "offer": withTransaction(instant) { store.path = [.story(story)] }
         case "still", "end":
             guard let scenario = store.scenario(story) else { return }
             let start = Date().addingTimeInterval(-args.double(forKey: "at"))
@@ -55,8 +59,6 @@ enum Demo {
             DemoCover.State.shared.on = true
             try? await Task.sleep(for: .seconds(max(0, ringStart.timeIntervalSinceNow)))
             guard let scenario = store.scenario(story) else { return }
-            var instant = Transaction()
-            instant.disablesAnimations = true
             withTransaction(instant) {
                 store.ring = RingSession(alarmID: nil, scenario: scenario, ringStart: ringStart, snoozes: 0, isTest: false)
             }
@@ -95,6 +97,9 @@ enum Demo {
     }
 
     private static var logURL: URL { URL.documentsDirectory.appending(path: "demo.json") }
+
+    /// Appears two seconds after the scene does: the recording script waits for it before taking a picture.
+    private static var readyURL: URL { URL.documentsDirectory.appending(path: "demo-ready") }
 
     /// Tells the recording script when the wake happened and where the taps were.
     static func finished(_ result: WakeResult) {

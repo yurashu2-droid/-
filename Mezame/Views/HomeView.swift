@@ -23,7 +23,6 @@ struct HomeView: View {
         }
         .background(palette.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .preferredColorScheme(palette.darkStatus ? .light : .dark)
         .sheet(isPresented: $showSettings) { SettingsSheet().environmentObject(store) }
         .task { await store.stories.loadProducts() }
     }
@@ -35,6 +34,7 @@ struct HomeView: View {
         return ZStack {
             palette.main
             MagicCircle(story: story, size: 512 * u).position(x: size.width / 2, y: size.height * 0.567)
+                .mask { StatusFade(height: top) }
             Image("emblem_\(story.rawValue)").resizable().frame(width: size.width, height: 400 * u)
                 .position(x: size.width / 2, y: size.height * 0.53)
                 .accessibilityHidden(true)
@@ -121,7 +121,7 @@ struct HomeView: View {
             if !usable { store.path.append(.story(s.id)) } else if !selected { Task { await store.choose(s.id) } }
         } label: {
             HStack {
-                Ruby(text: s.title, ruby: s.ruby, size: 23, alignment: .leading)
+                Ruby(text: s.title, ruby: s.ruby, size: 23, alignment: .leading).layoutPriority(1)
                 Spacer(minLength: 8)
                 if selected {
                     Tag(text: "契約中", fill: palette.main, ink: palette.onMain)
@@ -158,9 +158,9 @@ struct StoryView: View {
             let safe = geo.safeAreaInsets
             if let s = store.scenario(id) {
                 VStack(spacing: 0) {
-                    ZStack {
-                        palette.main
-                        MagicCircle(story: id, size: 512 * geo.size.width / 390)
+                    palette.main
+                    .overlay { Color.clear.overlay { MagicCircle(story: id, size: 512 * geo.size.width / 390) }.mask { StatusFade(height: safe.top) } }
+                    .overlay {
                         VStack(spacing: 14) {
                             Text("この物語の声").font(.gothic(15)).foregroundStyle(Ink.black)
                             Outlined(text: "「\(s.calls[1])」", size: 46, fill: Ink.bone, line: Ink.black, width: 13, maxWidth: geo.size.width - 30)
@@ -183,7 +183,6 @@ struct StoryView: View {
         }
         .background(palette.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .preferredColorScheme(palette.darkStatus ? .light : .dark)
         .task { await store.stories.loadProducts() }
     }
 

@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 # 本物のアプリをシミュレータで動かし、画面を録画する（macOS + Xcode 26）。
-# 使い方: bash Tools/record_app.sh 出力先フォルダ クリップ名...
+# 使い方: bash Tools/record_app.sh 出力先フォルダ [device=iPhone_SE] クリップ名...
 #   クリップ名: mon tue wed thu fri sat sun（鳴ってから起きるまで）/ looks-dark looks-isekai looks-hero（全画面の確認用。小さなJPEG）/ stills（App Store用の静止画）
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT="$1"; shift; mkdir -p "$OUT" build
+OUT="$1"; shift; DEVICE=""; [[ "${1:-}" == device=* ]] && { DEVICE="${1#device=}"; DEVICE="${DEVICE//_/ }"; shift; }; export DEVICE
+ mkdir -p "$OUT" build
 APPID=com.raitoworks.mezame.wake
 
 UDID=$(python3 - <<'PY'
-import json, re, subprocess
+import json, os, subprocess
 run = lambda *a: subprocess.run(["xcrun", "simctl", *a], capture_output=True, text=True, check=True).stdout
 runtimes = [r for r in json.loads(run("list", "-j", "runtimes"))["runtimes"] if r["isAvailable"] and r["name"].startswith("iOS")]
 for r in sorted(runtimes, key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True):
     types = {t["name"]: t["identifier"] for t in r.get("supportedDeviceTypes", [])}
-    name = next((n for n in ("iPhone 17", "iPhone 16", "iPhone 15") if n in types), None)
+    want = os.environ["DEVICE"]
+    name = next((n for n in types if n.startswith(want)), None) if want else next((n for n in ("iPhone 17", "iPhone 16", "iPhone 15") if n in types), None)
     if name:
         import sys; print(r["name"], name, file=sys.stderr)
         print(run("create", "MEZAME-rec", types[name], r["identifier"]).strip()); break
@@ -66,19 +68,20 @@ for c in "$@"; do
     sun) clip sun 6 dark 92 ;;
     looks-dark|looks-isekai|looks-hero)
       s=${c#looks-}
-      bar 6:30; mkdir -p "$OUT/looks"
-      shot() { local name="$1" wait="$2"; shift 2; launch "$@"; sleep "$wait"
+      bar 6:30; mkdir -p "$OUT/looks"; pre="${DEVICE:+small_}"
+      data=$(xcrun simctl get_app_container "$UDID" $APPID data)
+      shot() { local name="$pre$1"; shift; rm -f "$data/Documents/demo-ready"; launch "$@"
+        for _ in $(seq 120); do [[ -e "$data/Documents/demo-ready" ]] && break; sleep .5; done  # 画面が出て2秒たつのを待つ
         xcrun simctl io "$UDID" screenshot build/shot.png > /dev/null; sips -s format jpeg -s formatOptions 75 -Z 1200 build/shot.png --out "$OUT/looks/$name.jpg" > /dev/null; }
-      shot "home_$s" 5 -demo home -story $s -clock 23:12 -have "$(have 7)"
-      shot "collection_$s" 4 -demo collection -story $s -clock 8:05 -have "$(have 4)"
-      shot "ring_$s" 5 -demo still -story $s -at 13
-      shot "call_$s" 2.4 -demo still -story $s -at 45
-      shot "burn_$s" 5 -demo still -story $s -at 82
-      shot "late_$s" 5 -demo still -story $s -at 92
-      shot "setup_$s" 4 -demo setup -story $s
-      shot "offer_$s" 4 -demo offer -story $s
-      shot "off_$s" 4 -demo off -story $s
-      for r in 3 2 1 0; do shot "end_${s}_$r" 4 -demo end -story $s -ending ${s}_$r; done ;;
+      shot "home_$s" -demo home -story $s -clock 23:12 -have "$(have 7)"
+      shot "collection_$s" -demo collection -story $s -clock 8:05 -have "$(have 4)"
+      shot "ring_$s" -demo still -story $s -at 10
+      shot "burn_$s" -demo still -story $s -at 74
+      shot "late_$s" -demo still -story $s -at 90
+      shot "setup_$s" -demo setup -story $s
+      shot "offer_$s" -demo offer -story $s
+      shot "off_$s" -demo off -story $s
+      for r in 3 2 1 0; do shot "end_${s}_$r" -demo end -story $s -ending ${s}_$r; done ;;
     stills)
       for s in dark isekai hero; do
         bar 23:12; launch -demo home -story $s -clock 23:12 -have "$(have 7)"; sleep 6; xcrun simctl io "$UDID" screenshot "$OUT/home_$s.png"

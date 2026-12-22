@@ -36,6 +36,8 @@ final class AppStore: ObservableObject {
     }
     @Published var ring: RingSession?
     @Published var path: [Route] = []
+    /// The story shown in the book of endings, if not tonight's.
+    @Published var bookTab: ScenarioID?
     @Published var errorMessage: String?
     @Published var notice: String?
     @Published var busy = false

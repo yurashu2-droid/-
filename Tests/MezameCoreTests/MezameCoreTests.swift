@@ -34,11 +34,23 @@ final class MezameCoreTests: XCTestCase {
         XCTAssertEqual(WakeJudge.rank(elapsed: 120, zones: z, snoozes: 2), 0)
     }
 
-    func testBarPosition() {
-        let z = [20.0, 45, 90]
-        XCTAssertEqual(WakeJudge.barPosition(elapsed: 0, zones: z), 0)
-        XCTAssertEqual(WakeJudge.barPosition(elapsed: 90, zones: z), 0.82, accuracy: 1e-9)
-        XCTAssertEqual(WakeJudge.barPosition(elapsed: 10_000, zones: z), 1)
+    func testFateCountsDownToTheNextEnding() throws {
+        let s = try XCTUnwrap(try book()[.dark])
+        XCTAssertEqual(s.fate(elapsed: 17, snoozes: 0), ["あと三秒で、", "殴られる。"])
+        XCTAssertEqual(s.fate(elapsed: 0, snoozes: 0).first, "あと二十秒で、")
+        XCTAssertEqual(s.fate(elapsed: 33.2, snoozes: 0), ["あと十二秒で、", "泣かれる。"])
+        XCTAssertEqual(s.fate(elapsed: 5, snoozes: 1), ["あと八十五秒で、", "魔王になる。"])
+        XCTAssertEqual(s.fate(elapsed: 90, snoozes: 0), s.late)
+        XCTAssertEqual([0.0, 20, 45, 90].map { s.stage(elapsed: $0, snoozes: 0) }, [0, 1, 2, 3])
+    }
+
+    /// The app is about waking: every story must call for it in words, on screen and by voice.
+    func testEveryStoryCallsForAwakening() throws {
+        for s in try book().scenarios {
+            XCTAssertGreaterThanOrEqual(s.calls.filter { $0.contains("覚") }.count, 3, s.id.rawValue)
+            XCTAssertTrue(s.cues.contains { $0.text.contains("覚") || $0.text.contains("起き") }, s.id.rawValue)
+            XCTAssertEqual(Set(s.endings.map(\.alias)).count, 4)
+        }
     }
 
     func testDramaLoopsItsLateSection() throws {

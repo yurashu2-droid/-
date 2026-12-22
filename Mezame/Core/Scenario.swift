@@ -32,6 +32,8 @@ public struct Ending: Codable, Equatable, Identifiable, Sendable {
     public var quote: String
     public var lines: [String]
     public var clipLength: Double
+    /// The name you go by for the rest of the day, e.g. 「鉄拳に目覚めし者」.
+    public var alias: String
 
     public var stars: String { rank == 0 ? "─" : String(repeating: "★", count: rank) }
 }
@@ -43,6 +45,24 @@ public struct Scenario: Codable, Equatable, Identifiable, Sendable {
     public var tagline: String
     public var pitch: String
     public var cast: String
+    /// Reading shown above the title, and the title in a few letters.
+    public var ruby: String
+    public var short: String
+    /// Home: the line under the clock and the words on the try-it button.
+    public var dawn: String
+    public var dare: String
+    /// Ring: the button, what to do with it, and the words for snoozing.
+    public var strike: String
+    public var strikeHint: String
+    public var snooze: String
+    /// The awakening call that cuts in when each zone begins (★★★ → overslept), and the one on waking.
+    public var calls: [String]
+    public var awake: String
+    /// What happens when the ★★★, ★★ and ★ zones run out, and the two lines after that.
+    public var fates: [String]
+    public var late: [String]
+    /// The four endings in one word, in the same order as `calls`.
+    public var marks: [String]
     public var minigame: MiniGameKind
     public var length: Double
     public var loopFrom: Double
@@ -52,6 +72,25 @@ public struct Scenario: Codable, Equatable, Identifiable, Sendable {
     public var endings: [Ending]
 
     public func ending(rank: Int) -> Ending? { endings.first { $0.rank == rank } }
+
+    /// 0 = ★★★ … 3 = overslept. A snoozed morning starts from ★ (see `WakeJudge`).
+    public func stage(elapsed: Double, snoozes: Int) -> Int {
+        3 - WakeJudge.rank(elapsed: elapsed, zones: zones, snoozes: snoozes)
+    }
+
+    /// The headline of the ring screen: 「あと三秒で、」「殴られる。」
+    public func fate(elapsed: Double, snoozes: Int) -> [String] {
+        let now = stage(elapsed: elapsed, snoozes: snoozes)
+        guard now < 3 else { return late }
+        return ["あと\(Self.kanji(Int((zones[now] - elapsed).rounded(.up))))秒で、", fates[now]]
+    }
+
+    /// 1…99 in kanji numerals.
+    static func kanji(_ n: Int) -> String {
+        let digits = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
+        guard (1...99).contains(n) else { return "\(n)" }
+        return (n < 10 ? "" : (n < 20 ? "" : digits[n / 10]) + "十") + digits[n % 10]
+    }
 
     /// Position in the drama audio for a given time since the ring started.
     /// After the end it keeps looping the late section so the drama never goes silent.
@@ -76,7 +115,8 @@ public struct ScenarioBook: Codable, Equatable, Sendable {
     public static func decode(_ data: Data) throws -> ScenarioBook {
         let book = try JSONDecoder().decode(ScenarioBook.self, from: data)
         guard !book.scenarios.isEmpty,
-              book.scenarios.allSatisfy({ $0.zones.count == 3 && $0.endings.count == 4 })
+              book.scenarios.allSatisfy({ $0.zones.count == 3 && $0.fates.count == 3 && $0.late.count == 2
+                  && $0.calls.count == 4 && $0.marks.count == 4 && $0.endings.count == 4 })
         else { throw ModelError.brokenContent }
         return book
     }

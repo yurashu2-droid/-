@@ -21,13 +21,6 @@ public enum WakeJudge {
         if snoozes > 0 { rank = min(rank, 1) }
         return rank
     }
-
-    /// 0…1 position of `elapsed` on the boundary bar, where the last zone takes `tail` of the width.
-    public static func barPosition(elapsed: Double, zones: [Double], tail: Double = 0.18) -> Double {
-        guard let last = zones.last, last > 0 else { return 0 }
-        if elapsed <= last { return (elapsed / last) * (1 - tail) }
-        return min(1, (1 - tail) + tail * min(1, (elapsed - last) / 60))
-    }
 }
 
 /// The mini-game's outcome, shown on the result card.

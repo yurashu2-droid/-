@@ -36,7 +36,7 @@ asset = SRC / "Resources" / "Assets.xcassets"
 color = asset / "LaunchBackground.colorset"
 color.mkdir(exist_ok=True)
 (color / "Contents.json").write_text(json.dumps({"colors": [{"idiom": "universal", "color": {"color-space": "srgb",
-    "components": {"alpha": "1.000", "red": "0.043", "green": "0.055", "blue": "0.102"}}}],
+    "components": {"alpha": "1.000", "red": "0.043", "green": "0.039", "blue": "0.063"}}}],
     "info": {"author": "xcode", "version": 1}}, indent=2))
 
 info = {
@@ -48,6 +48,7 @@ info = {
     "UILaunchScreen": {"UIColorName": "LaunchBackground"}, "UIUserInterfaceStyle": "Dark",
     "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
     "NSAlarmKitUsageDescription": "あなたが決めた時刻に、選んだ目覚めの物語でアラームを鳴らすために使います。",
+    "UIAppFonts": sorted(p.name for p in (SRC / "Resources").glob("*.ttf")),
     "NSSupportsLiveActivities": True,
     "ITSAppUsesNonExemptEncryption": False,
     "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": False},
@@ -61,7 +62,7 @@ privacy = {
 (SRC / "Resources" / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps(privacy, sort_keys=False))
 
 TYPES = {".swift": "sourcecode.swift", ".json": "text.json", ".wav": "audio.wav", ".m4a": "file",
-         ".plist": "text.plist.xml", ".xcprivacy": "text.xml", ".xcassets": "folder.assetcatalog"}
+         ".plist": "text.plist.xml", ".xcprivacy": "text.xml", ".xcassets": "folder.assetcatalog", ".ttf": "file", ".txt": "text"}
 
 
 def make_group(path):

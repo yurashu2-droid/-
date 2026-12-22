@@ -118,7 +118,7 @@ final class AlarmService: NSObject {
             let days: [Locale.Weekday] = plan.weekdays.compactMap { table[$0] }
             schedule = .relative(.init(time: .init(hour: plan.hour, minute: plan.minute), repeats: .weekly(days)))
         }
-        let title = isTest ? "【テスト】\(scenario.title)" : (scenario.cues.first?.text ?? scenario.title)
+        let title = isTest ? "【テスト】\(scenario.title)" : "「\(scenario.calls[0])」"
         let alert = AlarmPresentation.Alert(
             title: LocalizedStringResource(stringLiteral: title),
             stopButton: AlarmButton(text: "止める", textColor: .white, systemImageName: "stop.fill"),
@@ -127,7 +127,7 @@ final class AlarmService: NSObject {
         let attributes = AlarmAttributes(
             presentation: AlarmPresentation(alert: alert),
             metadata: WakeMetadata(scenario: scenario.id.rawValue, isTest: isTest),
-            tintColor: Color(red: 0.89, green: 0.75, blue: 0.45))
+            tintColor: Palette.of(scenario.id).main)
         let intent = WakeIntent(alarmID: plan.id)
         let config = AlarmManager.AlarmConfiguration.alarm(
             schedule: schedule, attributes: attributes,
@@ -140,7 +140,7 @@ final class AlarmService: NSObject {
     private func scheduleNotifications(_ plan: AlarmPlan, scenario: Scenario, next: Date, isTest: Bool) async throws {
         let content = UNMutableNotificationContent()
         content.title = isTest ? "【テスト】\(scenario.title)" : scenario.title
-        content.body = scenario.cues.first?.text ?? "目覚めの時間です。"
+        content.body = "「\(scenario.calls[0])」"
         content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: plan.soundName))
         content.userInfo = ["alarmID": plan.id.uuidString]
         content.interruptionLevel = .timeSensitive

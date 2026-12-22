@@ -1,0 +1,4 @@
+# 1行 = Mac 1台で撮るもの。mon〜sun（鳴ってから起きるまで）/ looks-物語（全画面の確認用）/ stills（App Store用）
+looks-dark
+looks-isekai
+looks-hero

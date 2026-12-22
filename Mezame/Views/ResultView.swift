@@ -6,80 +6,68 @@ struct ResultView: View {
     @State private var shareImage: Image?
     @State private var revealed = false
 
-    private var theme: ScenarioTheme { .of(result.scenario.id) }
+    private var palette: Palette { .of(result.ending, in: result.scenario.id) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(result.isNew ? "新しい結末" : "また会えた結末")
-                .font(.system(size: 13)).tracking(2).foregroundStyle(theme.sub)
-            Text("おはよう。").font(Theme.mincho(26)).padding(.top, 6)
-
-            EndingCard(scenario: result.scenario, ending: result.ending, isNew: result.isNew)
-                .frame(width: 272, height: 404)
-                .padding(.top, 24)
-                .scaleEffect(revealed ? 1 : 0.92)
-                .opacity(revealed ? 1 : 0)
-                .rotation3DEffect(.degrees(revealed ? 0 : 14), axis: (x: 1, y: 0, z: 0))
-
-            HStack(spacing: 16) {
-                Text("\(Self.clock(result.wokeAt)) に目覚めた")
-                Text("鳴ってから \(Int(result.elapsed))秒")
-                Text(result.score.label).foregroundStyle(theme.isLight ? Color(hex: 0x8A6D2A) : Theme.gold)
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            let height = geo.size.height + safe.top + safe.bottom, bottom = max(safe.bottom, 16)
+            VStack(spacing: 0) {
+                Color.clear
+                    .frame(height: height - 318 - bottom)
+                    .overlay(alignment: .bottom) { EndingArt(id: result.ending.id, revealed: revealed).frame(width: geo.size.width) }
+                    .clipped()
+                    .overlay(alignment: .top) { tags.padding(.top, max(safe.top, 16) + 6) }
+                details.frame(height: 318, alignment: .top).padding(.bottom, bottom)
             }
-            .font(.system(size: 13)).foregroundStyle(theme.sub).monospacedDigit()
-            .padding(.top, 20)
-
-            HStack(spacing: 10) {
-                EndingPips(scenario: result.scenario, collection: store.collection, width: 24)
-                Text("\(shortTitle) \(store.collection.found(in: result.scenario)) / \(result.scenario.endings.count)")
-                    .font(.system(size: 13)).foregroundStyle(theme.sub)
-            }
-            .padding(.top, 12)
-
-            if !result.recorded {
-                Text("テストのため、記録には入りません").font(.system(size: 12)).foregroundStyle(theme.sub).padding(.top, 10)
-            }
-
-            Spacer(minLength: 16)
-
-            HStack(spacing: 10) {
-                if let shareImage {
-                    ShareLink(item: shareImage, preview: SharePreview(result.ending.title, image: shareImage)) {
-                        Label("カードを共有", systemImage: "square.and.arrow.up")
-                            .font(.system(size: 15)).frame(maxWidth: .infinity, minHeight: 54)
-                            .foregroundStyle(theme.ink)
-                            .overlay(Capsule().stroke(theme.cardLine))
-                    }
-                }
-                Button {
-                    store.closeRing(showCollection: result.recorded)
-                } label: {
-                    Text(result.recorded ? "記録を見る" : "閉じる").font(.system(size: 15, weight: .bold))
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .foregroundStyle(Theme.onGold)
-                        .background(Capsule().fill(Theme.gold))
-                }
-            }
+            .ignoresSafeArea()
         }
-        .foregroundStyle(theme.ink)
-        .padding(.horizontal, 24)
-        .padding(.top, 40)
-        .padding(.bottom, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.ground.ignoresSafeArea())
-        .preferredColorScheme(theme.isLight ? .light : .dark)
+        .foregroundStyle(palette.ink)
+        .background { ZStack { palette.ground; Self.artTop(result, palette).frame(maxHeight: .infinity, alignment: .top) }.ignoresSafeArea() }
+        .preferredColorScheme(.dark)
         .onAppear {
-            withAnimation(.spring(duration: 0.8, bounce: 0.25).delay(0.15)) { revealed = true }
-            renderShareImage()
+            withAnimation(.spring(duration: 0.4, bounce: 0.35).delay(0.25)) { revealed = true }
+            shareImage = Self.render(result)
         }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: revealed) { _, _ in store.settings.haptics }
     }
 
-    private var shortTitle: String {
-        switch result.scenario.id {
-        case .dark: return "闇落ち"
-        case .isekai: return "異世界転生"
-        case .hero: return "英雄"
+    /// Tall phones show a strip above the picture; it carries the picture's own background colour.
+    private static func artTop(_ result: WakeResult, _ palette: Palette) -> some View {
+        (result.ending.rank == 0 ? Ink.bone : palette.main).frame(height: 300)
+    }
+
+    private var tags: some View {
+        HStack {
+            Tag(text: result.scenario.title, fill: Ink.black, ink: Ink.bone, size: 15)
+            Spacer()
+            if result.recorded {
+                Tag(text: result.ending.rank == 0 ? "寝坊" : result.isNew ? "新しい結末" : "再びの結末",
+                    fill: result.ending.rank == 0 ? palette.main : Ink.bone, ink: result.ending.rank == 0 ? palette.onMain : Ink.black, size: 15)
+            } else {
+                Tag(text: "おためし（記録なし）", fill: Ink.bone, ink: Ink.black, size: 15)
+            }
         }
+        .padding(.horizontal, 20)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            EndingWords(result: result, palette: palette)
+            HStack(spacing: 10) {
+                if let shareImage {
+                    ShareLink(item: shareImage, preview: SharePreview("\(result.ending.title)｜MEZAME", image: shareImage)) {
+                        Ruby(text: "世に知らしめる", ruby: "共有する", size: 25, rubySize: 14)
+                    }
+                    .buttonStyle(Slab(fill: palette.main, ink: palette.onMain, height: 72))
+                }
+                Button { store.closeRing() } label: { Ruby(text: "去る", ruby: "とじる", size: 22, rubySize: 14) }
+                    .buttonStyle(Slab(fill: palette.ground, ink: palette.ink, border: palette.ink, height: 72))
+                    .frame(maxWidth: shareImage == nil ? .infinity : 100)
+            }
+            .padding(.top, 20)
+        }
+        .padding(.horizontal, 20)
     }
 
     static func clock(_ date: Date) -> String {
@@ -88,69 +76,69 @@ struct ResultView: View {
         return f.string(from: date)
     }
 
-    @MainActor private func renderShareImage() {
-        let card = ShareCard(result: result)
-        let renderer = ImageRenderer(content: card)
-        renderer.scale = 3
-        if let ui = renderer.uiImage { shareImage = Image(uiImage: ui) }
+    @MainActor private static func render(_ result: WakeResult) -> Image? {
+        let renderer = ImageRenderer(content: ShareCard(result: result))
+        renderer.scale = 1080 / 390
+        return renderer.uiImage.map { Image(uiImage: $0) }
     }
 }
 
-/// The collectible card: one kanji, its rarity, title and the line that ended the morning.
-struct EndingCard: View {
-    let scenario: Scenario
-    let ending: Ending
-    var isNew: Bool
+/// Name, line, time and today's title of an ending. Shared by the screen and the shared picture.
+private struct EndingWords: View {
+    let result: WakeResult
+    let palette: Palette
 
     var body: some View {
-        let t = ScenarioTheme.of(scenario.id)
-        VStack(spacing: 0) {
-            HStack {
-                Text("\(scenario.latin)・0\(4 - ending.rank)").font(Theme.latin(11)).tracking(2).foregroundStyle(t.accent)
-                Spacer()
-                if isNew {
-                    Text("NEW").font(.system(size: 11, weight: .bold)).tracking(1)
-                        .foregroundStyle(Theme.onGold)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(Capsule().fill(Theme.gold))
-                }
+        let e = result.ending
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(e.title).font(.mincho(e.title.count > 5 ? 42 : 50)).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+                Text(e.rank == 0 ? "" : e.stars).font(.gothic(24)).fixedSize()
+                    .accessibilityLabel("星\(e.rank)つ")
             }
-            Text(ending.kanji).font(Theme.mincho(76)).padding(.top, 46)
-            Text(ending.stars).font(.system(size: 15)).tracking(4.5)
-                .foregroundStyle(t.isLight ? Color(hex: 0x9A7B33) : Theme.gold).padding(.top, 30)
-            Text(ending.title).font(Theme.mincho(24)).padding(.top, 8)
-                .minimumScaleFactor(0.8).lineLimit(1)
-            Spacer(minLength: 8)
-            Text("「\(ending.quote)」").font(Theme.mincho(14, bold: false)).lineSpacing(6)
-                .multilineTextAlignment(.center).foregroundStyle(t.sub)
+            .frame(height: 66)
+            Text("「\(e.quote)」").font(.mincho(20)).minimumScaleFactor(0.6).frame(height: 28).padding(.leading, -8)
+            Text("\(ResultView.clock(result.wokeAt))に\(result.scenario.awake)。鳴ってから\(Int(result.elapsed))秒。\(result.score.label)")
+                .font(.gothic(15, .bold)).monospacedDigit().minimumScaleFactor(0.7).frame(height: 28)
+            HStack(spacing: 12) {
+                Tag(text: "今日の二つ名", fill: palette.main, ink: palette.onMain)
+                Text(e.alias).font(.mincho(23)).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+            }
+            .frame(height: 54)
+            .overlay(alignment: .top) { Rectangle().frame(height: 2) }
+            .overlay(alignment: .bottom) { Rectangle().frame(height: 2) }
+            .padding(.top, 10)
         }
-        .foregroundStyle(t.ink)
-        .padding(.horizontal, 22).padding(.top, 26).padding(.bottom, 22)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(alignment: .top) {
-            ScenarioEmblem(id: scenario.id, color: t.deep).frame(width: 272, height: 272).opacity(0.55).padding(.top, 18)
-        }
-        .background(t.card)
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(t.deep, lineWidth: 1))
+        .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// What gets shared: the card plus the wake time, framed for a vertical post.
+/// What gets shared: a 9:16 poster of the ending, ready for a story post.
 struct ShareCard: View {
     let result: WakeResult
 
     var body: some View {
-        let t = ScenarioTheme.of(result.scenario.id)
-        VStack(spacing: 18) {
-            Text("MEZAME").font(Theme.latin(14)).tracking(5).foregroundStyle(t.sub)
-            EndingCard(scenario: result.scenario, ending: result.ending, isNew: false).frame(width: 272, height: 404)
-            Text("\(ResultView.clock(result.wokeAt)) に目覚めた・鳴ってから\(Int(result.elapsed))秒")
-                .font(.system(size: 13)).foregroundStyle(t.sub)
+        let palette = Palette.of(result.ending, in: result.scenario.id)
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 470)
+                .overlay(alignment: .bottom) { EndingArt(id: result.ending.id).frame(width: 390) }
+                .clipped()
+                .overlay(alignment: .top) {
+                    HStack {
+                        Tag(text: result.scenario.title, fill: Ink.black, ink: Ink.bone, size: 15)
+                        Spacer()
+                        Text("MEZAME").font(.clock(30)).padding(.horizontal, 10).foregroundStyle(Ink.bone).background(Ink.black)
+                    }
+                    .padding(20)
+                }
+            EndingWords(result: result, palette: palette).padding(.horizontal, 20)
+            Spacer(minLength: 0)
         }
-        .padding(28)
-        .background(t.ground)
-        .environment(\.colorScheme, t.isLight ? .light : .dark)
+        .foregroundStyle(palette.ink)
+        .frame(width: 390, height: 390.0 * 16 / 9)
+        .background(palette.ground)
     }
 }

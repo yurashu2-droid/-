@@ -14,16 +14,21 @@ struct RingFlowView: View {
                 RingingView(session: session) { score in
                     store.audio.stopDrama()
                     if let r = store.finish(session, score: score) {
-                        withAnimation(.easeInOut(duration: 0.6)) { result = r }
+                        withAnimation(.easeOut(duration: 0.25)) { result = r }
                         store.audio.playEnding(r.ending)
                     }
                 }
                 .transition(.opacity)
             }
         }
-        .statusBarHidden(result == nil)
+        .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            #if DEBUG
+            result = result ?? Demo.result(session)
+            #endif
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }
@@ -32,54 +37,49 @@ struct RingingView: View {
     @EnvironmentObject private var store: AppStore
     let session: RingSession
     let onCleared: (GameScore) -> Void
-    @StateObject private var game: MiniGame
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Not observed here: it changes 60 times a second, and only the picture and the button need that.
+    @State private var game: MiniGame
+    @State private var call: Call?
+
+    /// Big words that cut across the screen for a moment.
+    struct Call: Equatable { var id = UUID(); var text: String; var last = false }
 
     init(session: RingSession, onCleared: @escaping (GameScore) -> Void) {
         self.session = session
         self.onCleared = onCleared
-        _game = StateObject(wrappedValue: MiniGame(kind: session.scenario.minigame))
+        _game = State(initialValue: MiniGame(kind: session.scenario.minigame))
     }
 
     private var scenario: Scenario { session.scenario }
-    private var theme: ScenarioTheme { .of(scenario.id) }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-            let elapsed = ctx.date.timeIntervalSince(session.ringStart)
-            VStack(spacing: 0) {
-                clock(elapsed: elapsed)
-                RingArt(id: scenario.id, theme: theme, progress: game.progress, phase: game.phase)
-                    .frame(width: 240, height: 240)
-                    .padding(.top, 20)
-                    .offset(x: shakeOffset)
-                    .animation(.spring(duration: 0.18, bounce: 0.6), value: game.kick)
-                subtitles
-                    .frame(minHeight: 112, alignment: .top)
-                    .padding(.top, 4)
-                boundary(elapsed: elapsed).padding(.top, 8)
-                Spacer(minLength: 12)
-                Text(game.instruction).font(.system(size: 13)).foregroundStyle(theme.ink)
-                GamePad(game: game, theme: theme).padding(.top, 10)
-                progressRow.padding(.top, 10)
-                if store.canSnooze {
-                    Button { Task { game.end(); await store.snooze() } } label: {
-                        Text("スヌーズ 5分（あと\(WakeJudge.maxSnoozes - session.snoozes)回）")
-                            .font(.system(size: 14)).foregroundStyle(theme.sub)
-                            .padding(.horizontal, 20).frame(minHeight: 44)
-                            .overlay(Capsule().stroke(theme.cardLine))
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            let size = CGSize(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom)
+            let bottom = max(safe.bottom - 8, 10)
+            TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
+                let elapsed = max(0, ctx.date.timeIntervalSince(session.ringStart))
+                let stage = scenario.stage(elapsed: elapsed, snoozes: session.snoozes)
+                let palette = stage == 3 ? Palette.overslept : Palette.of(scenario.id)
+                VStack(spacing: 0) {
+                    stagePicture(size: CGSize(width: size.width, height: size.height - 356 - bottom), palette: palette, elapsed: elapsed)
+                        .overlay(alignment: .top) { header(elapsed: elapsed, palette: palette).padding(.top, max(safe.top, 14)) }
+                    controls(elapsed: elapsed, stage: stage, palette: palette)
+                        .frame(height: 356, alignment: .top).padding(.bottom, bottom)
+                }
+                .foregroundStyle(palette.ink)
+                .background(palette.ground)
+                .onChange(of: stage, initial: true) { _, now in call = Call(text: scenario.calls[now]) }
+                .overlay {
+                    if let call {
+                        CutIn(call: call, palette: palette, width: size.width) { if self.call == call { self.call = nil } }
+                            .id(call.id)
                     }
-                    .padding(.top, 8)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 12)
-            .padding(.bottom, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
         }
-        .foregroundStyle(theme.ink)
-        .background(theme.ground.ignoresSafeArea())
-        .preferredColorScheme(theme.isLight ? .light : .dark)
+        .preferredColorScheme(.dark)
         .onAppear {
             store.audio.startDrama(scenario, ringStart: session.ringStart)
             game.begin(audio: store.audio, onDone: onCleared)
@@ -87,118 +87,219 @@ struct RingingView: View {
             Demo.autoplay(game)
             #endif
         }
+        .onReceive(game.$done) { if $0 { call = Call(text: scenario.awake, last: true) } }
         .onDisappear { game.end() }
     }
 
-    private var shakeOffset: CGFloat {
-        guard !reduceMotion, game.kind != .heartbeat else { return 0 }
-        return game.kick % 2 == 0 ? 0 : (game.kind == .punch ? 6 : 3)
-    }
+    // MARK: picture
 
-    private func clock(elapsed: Double) -> some View {
-        let f = DateFormatter()
-        f.dateFormat = "H:mm"
-        let s = max(0, Int(elapsed))
-        return VStack(spacing: 2) {
-            Text(f.string(from: session.ringStart)).font(Theme.numerals(44)).monospacedDigit()
-            Text(session.isTest ? "テスト・鳴ってから \(s / 60):\(String(format: "%02d", s % 60))"
-                                : "鳴ってから \(s / 60):\(String(format: "%02d", s % 60))")
-                .font(.system(size: 13)).foregroundStyle(theme.sub).monospacedDigit()
-        }
-    }
-
-    private var subtitles: some View {
-        let line = scenario.subtitle(at: store.audio.dramaTime)
-        return VStack(spacing: 8) {
-            if let prev = line.previous {
-                Text(prev.text).font(Theme.mincho(14, bold: false)).foregroundStyle(theme.sub.opacity(0.7))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-            }
-            if let cur = line.current {
-                Text(cur.who).font(.system(size: 12)).tracking(2.4).foregroundStyle(theme.accent).padding(.top, 4)
-                Text(cur.text)
-                    .font(Theme.mincho(cur.text.count <= 9 ? 32 : 23))
-                    .lineSpacing(6)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.7)
-                    .id(cur.t)
-                    .transition(.opacity.combined(with: .offset(y: 6)))
-            }
-        }
-        .animation(.easeOut(duration: 0.35), value: line.current?.t)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// "If you wake now…" bar: four zones and a needle for the current moment.
-    private func boundary(elapsed: Double) -> some View {
-        let rank = WakeJudge.rank(elapsed: elapsed, zones: scenario.zones, snoozes: session.snoozes)
-        let ending = scenario.ending(rank: rank)
-        let known = ending.map { store.collection.has($0.id) } ?? false
-        let z = scenario.zones
-        let widths = [z[0], z[1] - z[0], z[2] - z[1]].map { $0 / z[2] * 0.82 } + [0.18]
-        let colors: [Color] = [theme.accent, theme.accent.opacity(0.65), theme.dim, theme.darker]
-        let labels = ["★★★", "★★", "★", scenario.ending(rank: 0)?.title ?? ""]
-        return VStack(spacing: 0) {
-            HStack {
-                Text("結末の境界").foregroundStyle(theme.sub)
-                Spacer()
-                Text("いま目覚めると ").foregroundStyle(theme.ink)
-                + Text(ending?.stars ?? "").foregroundStyle(theme.accent)
-                + Text(" \(known ? (ending?.title ?? "") : "未発見")").foregroundStyle(theme.ink)
-            }
-            .font(.system(size: 12))
-            GeometryReader { geo in
-                let w = geo.size.width - 9
-                ZStack(alignment: .leading) {
-                    HStack(spacing: 3) {
-                        ForEach(0..<4, id: \.self) { i in
-                            Capsule().fill(colors[i]).frame(width: w * widths[i], height: 4)
-                                .opacity(i == 3 - rank ? 1 : 0.55)
-                        }
-                    }
-                    Capsule().fill(theme.ink).frame(width: 2, height: 24)
-                        .offset(x: geo.size.width * WakeJudge.barPosition(elapsed: elapsed, zones: z) - 1)
-                        .animation(.linear(duration: 0.25), value: elapsed)
-                }
-                .frame(height: 28)
-            }
-            .frame(height: 28)
-            .padding(.top, 8)
-            GeometryReader { geo in
-                let w = geo.size.width - 9
-                HStack(spacing: 3) {
-                    ForEach(0..<4, id: \.self) { i in
-                        Text(labels[i]).frame(width: w * widths[i], alignment: i == 3 ? .trailing : .leading)
-                    }
-                }
-            }
-            .frame(height: 14)
-            .font(.system(size: 11))
-            .foregroundStyle(theme.sub.opacity(0.85))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("いま目覚めると\(ending?.stars ?? "")、\(known ? (ending?.title ?? "") : "未発見")の結末")
-    }
-
-    private var progressRow: some View {
-        HStack(spacing: 10) {
-            if game.kind == .seal {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(theme.darker)
-                        Capsule().fill(theme.accent).frame(width: geo.size.width * game.progress)
-                    }
-                }
-                .frame(width: 98, height: 4)
+    private func stagePicture(size: CGSize, palette: Palette, elapsed: Double) -> some View {
+        // The design space is 390 wide with its torn edge at y = 462; small phones lose some of the empty top.
+        let k = min(size.width / 390, size.height / 392)
+        // The last seconds before oversleeping: violet fire climbs the picture.
+        let burn = min(1, max(0, (elapsed - scenario.zones[2] + 12) / 12))
+        return ZStack(alignment: .bottom) {
+            if scenario.id == .hero {
+                palette.main
+                Rays(count: 22, width: 0.09).fill(palette.deep).turning(every: 200).scaleEffect(1.4)
             } else {
-                HStack(spacing: 5) {
-                    ForEach(0..<MiniGame.timingGoal, id: \.self) { i in
-                        Capsule().fill(i < game.hits ? theme.accent : theme.darker).frame(width: 18, height: 4)
-                    }
-                }
+                palette.ground
             }
-            Text(game.progressLabel).font(.system(size: 12)).foregroundStyle(theme.sub).monospacedDigit()
+            RingArt(story: scenario.id, palette: palette, game: game)
+                .onTouchDown { game.tap(at: $0, in: RingArt.size) }
+                .scaleEffect(k, anchor: .bottom)
+                .frame(width: size.width, height: size.height, alignment: .bottom)
+                .offset(y: 18 * k)
+            Image("flames").resizable().frame(width: size.width, height: 260 * k)
+                .scaleEffect(y: burn, anchor: .bottom).opacity(elapsed >= scenario.zones[2] ? 0 : 1)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            TornEdge().fill(palette.ground).frame(height: 22).offset(y: 2)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+    }
+
+    private func header(elapsed: Double, palette: Palette) -> some View {
+        let onArt = scenario.id == .hero, ink = onArt ? palette.onMain : palette.ink, halo = onArt ? palette.main : palette.ground
+        let line = scenario.subtitle(at: store.audio.dramaTime).current
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                Outlined(text: Self.clock.string(from: session.ringStart), font: Font.clockName, size: 70, fill: ink, line: halo, width: 8, tight: true)
+                    .padding(.top, 6)
+                Spacer()
+                VStack(alignment: .trailing, spacing: -2) {
+                    Text(session.isTest ? "おためし・鳴ってから" : "鳴ってから").font(.gothic(14))
+                    Text("\(Int(elapsed))秒").font(.gothic(32, .black)).monospacedDigit()
+                }
+                .foregroundStyle(ink)
+            }
+            if let line {
+                Subtitle(cue: line, ink: ink, halo: halo).id(line.t).transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.easeOut(duration: 0.15), value: line?.t)
+        .allowsHitTesting(false)
+    }
+
+    private static let clock: DateFormatter = { let f = DateFormatter(); f.dateFormat = "H:mm"; return f }()
+
+    // MARK: controls
+
+    private func controls(elapsed: Double, stage: Int, palette: Palette) -> some View {
+        let fate = scenario.fate(elapsed: elapsed, snoozes: session.snoozes)
+        return VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(fate, id: \.self) { Text($0).font(.mincho(43)).frame(height: 52) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            HStack(spacing: 0) { ForEach(0..<4, id: \.self) { seal($0, stage: stage, palette: palette) } }
+                .frame(height: 84)
+                .padding(.vertical, 2)
+                .overlay(alignment: .top) { Rectangle().frame(height: 2) }
+                .overlay(alignment: .bottom) { Rectangle().frame(height: 2) }
+                .padding(.top, 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("いま目覚めると、\(scenario.ending(rank: 3 - stage)?.stars ?? "")\(scenario.marks[stage])の結末")
+            StrikeButton(game: game, scenario: scenario, palette: palette).padding(.top, 12)
+            if store.canSnooze {
+                Button { Task { game.end(); await store.snooze() } } label: {
+                    Ruby(text: scenario.snooze, ruby: "5分だけ寝る（あと\(WakeJudge.maxSnoozes - session.snoozes)回）", size: 18)
+                        .frame(width: 240, height: 46).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    /// One of the four seals. Each breaks when its time is up, and the ending behind it is gone.
+    private func seal(_ i: Int, stage: Int, palette: Palette) -> some View {
+        let now = i == stage, gone = i < stage
+        let limit = i < 3 ? "\(Int(scenario.zones[i]))秒まで" : "寝坊"
+        return VStack(spacing: 1) {
+            Image(gone ? "icon_broken" : i == 3 ? "icon_\(scenario.id.rawValue)" : "icon_link").resizable().frame(width: 62, height: 26)
+            Text("\(String(repeating: "★", count: 3 - i)) \(scenario.marks[i])".trimmingCharacters(in: .whitespaces)).font(.gothic(14))
+            Text(gone ? "断たれた" : limit).font(.gothic(13, .bold))
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(now ? palette.onMain : gone ? palette.faint : palette.ink)
+        .background(now ? palette.main : .clear)
+    }
+}
+
+/// The spoken line, one or two rows, sized to fill the width.
+private struct Subtitle: View {
+    let cue: Cue
+    let ink: Color
+    let halo: Color
+
+    var body: some View {
+        let rows = Self.rows("「\(cue.text)」")
+        let size = min(rows.count == 1 ? 38 : 30, 356 / CGFloat(rows.map(\.count).max() ?? 1))
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                Outlined(text: row, size: size, fill: ink, line: halo, width: 10)
+                    .frame(height: size * 1.25)
+            }
+        }
+        .padding(.leading, -size * 0.45)  // the opening bracket hangs outside the margin
+        .accessibilityElement()
+        .accessibilityLabel("\(cue.who)、\(cue.text)")
+    }
+
+    /// Breaks a long line after the punctuation nearest its middle.
+    static func rows(_ text: String) -> [String] {
+        let c = Array(text)
+        guard c.count > 14 else { return [text] }
+        let breaks = c.indices.dropLast(2).filter { "、。！？ …".contains(c[$0]) && !"、。！？ …".contains(c[$0 + 1]) }
+        let at = breaks.min { abs($0 - c.count / 2) < abs($1 - c.count / 2) } ?? c.count / 2
+        return [String(c[...at]), String(c[(at + 1)...])].map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+}
+
+/// The big button. Two bars close in along its lower edge and meet in the middle on every beat.
+private struct StrikeButton: View {
+    @ObservedObject var game: MiniGame
+    let scenario: Scenario
+    let palette: Palette
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Ruby(text: scenario.strike, ruby: scenario.strikeHint, size: scenario.strike.count > 5 ? 34 : 38, rubySize: 14)
+            Text(game.remaining).font(.gothic(17, .black)).monospacedDigit().fixedSize()
+        }
+        .frame(maxWidth: .infinity).frame(height: 88)
+        .background(palette.ink)
+        .overlay(alignment: .bottom) {
+            GeometryReader { geo in
+                let part = game.kind == .seal ? game.progress : pow(game.phase, 1.6)
+                HStack(spacing: 0) {
+                    Rectangle().frame(width: geo.size.width / 2 * part)
+                    Spacer(minLength: 0)
+                    Rectangle().frame(width: geo.size.width / 2 * part)
+                }
+                .foregroundStyle(palette.main)
+            }
+            .frame(height: 9)
+        }
+        .foregroundStyle(palette.ground)
+        .scaleEffect(game.judgementTick % 2 == 0 ? 1 : 0.985)
+        .overlay(alignment: .topTrailing) {
+            if let word = game.judgement {
+                Outlined(text: word, size: 26, fill: palette.onMain, line: palette.main, width: 12)
+                    .rotationEffect(.degrees(-6)).offset(x: 4, y: -20)
+                    .id(game.judgementTick)
+                    .transition(.asymmetric(insertion: .scale(scale: 1.7).combined(with: .opacity), removal: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: game.judgementTick)
+        .onTouchDown { _ in game.strike() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(scenario.strike)。\(scenario.strikeHint)")
+        .accessibilityValue(game.remaining)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { game.strike() }
+    }
+}
+
+/// 「目覚めよ」 slashes across the screen, holds, and leaves.
+private struct CutIn: View {
+    let call: RingingView.Call
+    let palette: Palette
+    let width: CGFloat
+    let done: () -> Void
+    @State private var open = false
+    @State private var word = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(Ink.black)
+                .overlay(Rectangle().fill(palette.main).padding(.vertical, 12))
+                .frame(width: width * 1.3, height: call.last ? 300 : 176)
+                .scaleEffect(y: open ? 1 : 0)
+            Outlined(text: call.text, size: call.last ? 190 : 96, fill: Ink.bone, line: Ink.black, width: call.last ? 24 : 16, maxWidth: width - 36)
+                .scaleEffect(word || still ? 1 : call.last ? 2.4 : 1)
+                .offset(x: word || still || call.last ? 0 : width)
+                .opacity(word ? 1 : 0)
+        }
+        .rotationEffect(.degrees(-7))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task {
+            withAnimation(.easeOut(duration: 0.14)) { open = true }
+            withAnimation(.spring(duration: 0.28, bounce: 0.3).delay(0.08)) { word = true }
+            guard !call.last else { return }  // the last one stays until the ending takes over
+            try? await Task.sleep(for: .seconds(1.25))
+            withAnimation(.easeIn(duration: 0.16)) { open = false; word = false }
+            try? await Task.sleep(for: .seconds(0.2))
+            done()
         }
     }
 }

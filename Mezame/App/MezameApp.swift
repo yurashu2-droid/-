@@ -9,7 +9,7 @@ struct MezameApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
+                .dynamicTypeSize(.medium ... .xLarge)  // screens are laid out like posters
                 .task {
                     #if DEBUG
                     if Demo.active { return await Demo.run(store) }
@@ -27,8 +27,9 @@ struct RootView: View {
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
+        let palette = Palette.of(store.plan.scenario)
         ZStack {
-            Theme.night.ignoresSafeArea()
+            palette.ground.ignoresSafeArea()
             if store.book == nil {
                 ContentUnavailableView("物語を読み込めません", systemImage: "book.closed",
                                        description: Text("scenarios.json がアプリに含まれているか確認してください。"))
@@ -37,7 +38,7 @@ struct RootView: View {
                     HomeView()
                         .navigationDestination(for: Route.self) { route in
                             switch route {
-                            case .select: SelectView()
+                            case .story(let id): StoryView(id: id)
                             case .setup: SetupView()
                             case .collection: CollectionView()
                             }
@@ -45,7 +46,7 @@ struct RootView: View {
                 }
             }
         }
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(palette.ink)
         .fullScreenCover(item: $store.ring) { session in
             RingFlowView(session: session).environmentObject(store)
         }
@@ -76,15 +77,14 @@ struct NoticeBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle().fill(Theme.gold).frame(width: 6, height: 6)
-            Text(text).font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: close) { Image(systemName: "xmark").font(.system(size: 13)).frame(width: 32, height: 32) }
+            Text(text).font(.gothic(15, .bold)).frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: close) { Image(systemName: "xmark").font(.system(size: 14, weight: .black)).frame(width: 44, height: 44) }
                 .accessibilityLabel("お知らせを閉じる")
         }
         .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 8)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.gold.opacity(0.35)))
+        .background(Ink.black)
+        .overlay(Rectangle().strokeBorder(Ink.bone, lineWidth: 2))
         .padding(.horizontal, 16)
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(Ink.bone)
     }
 }

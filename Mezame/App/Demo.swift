@@ -4,7 +4,9 @@ import SwiftUI
 /// Plays the app by itself so real screens can be recorded for the store page and videos
 /// (see Tools/record_app.sh). Debug builds only: a release build contains none of this.
 ///
-/// Launch arguments: `-demo ring|home|collection -story dark -wake 24 -clock 6:30 -have isekai_3:14,dark_2:24`
+/// Launch arguments: `-demo ring -story dark -wake 24 -clock 6:30 -have isekai_3:14,dark_2:24`
+/// Other scenes for still pictures: `home`, `off`, `setup`, `collection`, `offer` (a story not bought yet),
+/// `still -at 17` (ringing for 17 seconds), `end -ending dark_2`.
 @MainActor
 enum Demo {
     private static var args: UserDefaults { .standard }
@@ -26,7 +28,7 @@ enum Demo {
         if shift > 43200 { shift -= 86400 } else if shift < -43200 { shift += 86400 }
         NSTimeZone.default = TimeZone(secondsFromGMT: shift) ?? .current
 
-        Repository.plan = AlarmPlan(weekdays: [1, 2, 3, 4, 5, 6, 7], enabled: true, scenario: story)
+        Repository.plan = AlarmPlan(weekdays: [1, 2, 3, 4, 5, 6, 7], enabled: scene != "off", scenario: scene == "offer" ? .dark : story)
         var collection = EndingCollection()
         let have = (args.string(forKey: "have") ?? "").split(separator: ",").map { $0.split(separator: ":") }
         let today = Calendar.current.date(bySettingHour: 6, minute: 30, second: 0, of: base) ?? base
@@ -42,6 +44,12 @@ enum Demo {
     static func run(_ store: AppStore) async {
         switch scene {
         case "collection": store.path = [.collection]
+        case "setup": store.path = [.setup]
+        case "offer": store.path = [.story(story)]
+        case "still", "end":
+            guard let scenario = store.scenario(story) else { return }
+            let start = Date().addingTimeInterval(-args.double(forKey: "at"))
+            store.ring = RingSession(alarmID: nil, scenario: scenario, ringStart: start, snoozes: 0, isTest: false)
         case "ring":
             // A plain green screen until the exact moment of the ring marks 0 seconds in the recording.
             DemoCover.State.shared.on = true
@@ -76,6 +84,14 @@ enum Demo {
                 try? await Task.sleep(for: .milliseconds(8))
             }
         }
+    }
+
+    /// `end`: the ending to open with, without playing the ring first.
+    static func result(_ session: RingSession) -> WakeResult? {
+        guard scene == "end", let e = session.scenario.endings.first(where: { $0.id == args.string(forKey: "ending") }) else { return nil }
+        let seconds = [94.0, 66, 24, 14][e.rank]
+        return WakeResult(scenario: session.scenario, ending: e, elapsed: seconds, score: GameScore(hits: 5, perfects: 4, taps: 6, label: "ピッタリ 4 / 5"),
+                          isNew: true, recorded: true, wokeAt: (Calendar.current.dateInterval(of: .minute, for: session.ringStart)?.start ?? session.ringStart).addingTimeInterval(seconds))
     }
 
     private static var logURL: URL { URL.documentsDirectory.appending(path: "demo.json") }

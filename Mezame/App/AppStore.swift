@@ -24,7 +24,7 @@ struct WakeResult: Equatable {
     var wokeAt: Date
 }
 
-enum Route: Hashable { case select, setup, collection }
+enum Route: Hashable { case setup, collection, story(ScenarioID) }
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -222,11 +222,11 @@ final class AppStore: ObservableObject {
         return result
     }
 
-    func closeRing(showCollection: Bool = false) {
+    func closeRing() {
         audio.stopAll()
         let wasPreview = ring?.isPreview == true
         ring = nil
-        if !wasPreview { path = showCollection ? [.collection] : [] }
+        if !wasPreview { path = [] }
     }
 
     func resetCollection() {
@@ -247,13 +247,11 @@ final class AppStore: ObservableObject {
         return "\(day) \(f.string(from: date))"
     }
 
-    func nextFireLabel(now: Date = Date()) -> String {
+    /// 「毎日・あと7時間18分」
+    func countdownLabel(now: Date = Date()) -> String {
         guard plan.enabled, let fire = plan.nextFire(after: now) else { return "アラームはオフです" }
-        let d = DateFormatter()
-        d.locale = Locale(identifier: "ja_JP")
-        d.dateFormat = "M月d日（E）"
-        let day = Calendar.current.isDateInToday(fire) ? "今日" : Calendar.current.isDateInTomorrow(fire) ? "明日" : ""
-        let mins = Int(fire.timeIntervalSince(now) / 60)
-        return "\(day) \(d.string(from: fire))・あと \(mins / 60)時間\(mins % 60)分"
+        let mins = max(0, Int((fire.timeIntervalSince(now) / 60).rounded(.up)))
+        let left = mins < 60 ? "\(mins)分" : mins < 1440 ? "\(mins / 60)時間\(mins % 60)分" : "\(mins / 1440)日と\(mins % 1440 / 60)時間"
+        return "\(plan.repeatLabel)・あと\(left)"
     }
 }

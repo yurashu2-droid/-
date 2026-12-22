@@ -4,18 +4,26 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main, master]
-    paths: [".github/workflows/app-footage.yml", "Tools/record_app.sh", "Mezame/App/Demo.swift"]
+    paths: ["Marketing/footage.txt"]  # 撮るものを1行に1台分ずつ書いて push すると動く
 concurrency:
   group: app-footage-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { jobs: "${{ steps.read.outputs.jobs }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "jobs=$(grep -vE '^(#|\s*$)' Marketing/footage.txt | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
   record:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        clips: ["mon tue wed", "thu fri", "sat sun", "stills"]
+        clips: ${{ fromJSON(needs.plan.outputs.jobs) }}
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:

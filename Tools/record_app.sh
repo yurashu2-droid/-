@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 本物のアプリをシミュレータで動かし、画面を録画する（macOS + Xcode 26）。
 # 使い方: bash Tools/record_app.sh 出力先フォルダ クリップ名...
-#   クリップ名: mon tue wed thu fri sat sun（鳴ってから起きるまで）/ stills（ホームと記録の静止画）
+#   クリップ名: mon tue wed thu fri sat sun（鳴ってから起きるまで）/ looks-dark looks-isekai looks-hero（全画面の確認用。小さなJPEG）/ stills（App Store用の静止画）
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="$1"; shift; mkdir -p "$OUT" build
@@ -26,7 +26,7 @@ xcrun simctl boot "$UDID"   # 起動はビルドと同時に進む
 xcodebuild -project MEZAME.xcodeproj -scheme MEZAME -configuration Debug -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build/Sim \
   ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > build/sim-build.log 2>&1 \
-  || { grep -E "error:|BUILD" build/sim-build.log | head -40; exit 3; }
+  || { grep -E "error:" build/sim-build.log | sort -u | head -40 | sed -E 's#^/[^:]*/(Mezame/[^:]+):([0-9]+):[0-9]+: error: (.*)#::error file=\1,line=\2::\3#'; exit 3; }
 python3 -m venv build/venv && build/venv/bin/pip -q install imageio-ffmpeg
 FFMPEG=$(build/venv/bin/python -c 'import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())')
 xcrun simctl bootstatus "$UDID" -b > /dev/null
@@ -64,12 +64,25 @@ for c in "$@"; do
     fri) clip fri 4 hero 78 ;;
     sat) clip sat 5 isekai 91 ;;
     sun) clip sun 6 dark 91 ;;
+    looks-dark|looks-isekai|looks-hero)
+      s=${c#looks-}
+      bar 6:30; mkdir -p "$OUT/looks"
+      shot() { local name="$1" wait="$2"; shift 2; launch "$@"; sleep "$wait"
+        xcrun simctl io "$UDID" screenshot build/shot.png > /dev/null; sips -s format jpeg -s formatOptions 75 -Z 1200 build/shot.png --out "$OUT/looks/$name.jpg" > /dev/null; }
+      shot "home_$s" 5 -demo home -story $s -clock 23:12 -have "$(have 7)"
+      shot "collection_$s" 4 -demo collection -story $s -clock 8:05 -have "$(have 4)"
+      shot "ring_$s" 5 -demo still -story $s -at 13
+      shot "call_$s" 2.4 -demo still -story $s -at 45
+      shot "burn_$s" 5 -demo still -story $s -at 82
+      shot "late_$s" 5 -demo still -story $s -at 92
+      shot "setup_$s" 4 -demo setup -story $s
+      shot "offer_$s" 4 -demo offer -story $s
+      shot "off_$s" 4 -demo off -story $s
+      for r in 3 2 1 0; do shot "end_${s}_$r" 4 -demo end -story $s -ending ${s}_$r; done ;;
     stills)
-      bar 23:12
-      launch -demo home -story dark -clock 23:12; sleep 6; xcrun simctl io "$UDID" screenshot "$OUT/home.png"
-      bar 8:05
-      for s in isekai dark hero; do
-        launch -demo collection -story $s -clock 8:05 -have "$(have 7)"; sleep 5; xcrun simctl io "$UDID" screenshot "$OUT/collection_$s.png"
+      for s in dark isekai hero; do
+        bar 23:12; launch -demo home -story $s -clock 23:12 -have "$(have 7)"; sleep 6; xcrun simctl io "$UDID" screenshot "$OUT/home_$s.png"
+        bar 8:05; launch -demo collection -story $s -clock 8:05 -have "$(have 7)"; sleep 5; xcrun simctl io "$UDID" screenshot "$OUT/collection_$s.png"
       done ;;
     *) echo "不明なクリップ: $c" >&2; exit 2 ;;
   esac

@@ -4,245 +4,225 @@ struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @State private var showSettings = false
 
+    private var story: ScenarioID { store.plan.scenario }
+    private var palette: Palette { .of(story) }
+
     var body: some View {
-        ZStack(alignment: .top) {
-            Theme.night.ignoresSafeArea()
-            StarField().frame(height: 300).ignoresSafeArea(edges: .top)
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            let height = geo.size.height + safe.top + safe.bottom
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    alarmBlock.padding(.top, 36)
-                    HorizonLine().padding(.top, 26)
-                    scenarioBlock.padding(.top, 28)
-                    Spacer(minLength: 32)
-                    collectionRow
-                    Button { store.testNow() } label: {
-                        Label("いま鳴らして試す", systemImage: "bell")
-                    }
-                    .buttonStyle(GoldButtonStyle(filled: false))
-                    .padding(.top, 10)
+                VStack(spacing: 0) {
+                    sky(size: CGSize(width: geo.size.width, height: max(400, height - 372 - max(safe.bottom, 14))), top: safe.top)
+                    panel.padding(.bottom, max(safe.bottom, 14))
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
-                .frame(minHeight: 720, alignment: .top)
+                .animation(.easeOut(duration: 0.3), value: story)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .ignoresSafeArea()
         }
+        .background(palette.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .preferredColorScheme(palette.darkStatus ? .light : .dark)
         .sheet(isPresented: $showSettings) { SettingsSheet().environmentObject(store) }
-    }
-
-    private var header: some View {
-        HStack {
-            Text("MEZAME").font(Theme.latin(20)).tracking(6.4)
-            Spacer()
-            Button { store.path.append(.collection) } label: {
-                Image(systemName: "book.pages").font(.system(size: 19, weight: .light)).frame(width: 44, height: 44)
-            }.accessibilityLabel("目覚めの記録")
-            Button { showSettings = true } label: {
-                Image(systemName: "gearshape").font(.system(size: 19, weight: .light)).frame(width: 44, height: 44)
-            }.accessibilityLabel("設定")
-        }
-        .frame(height: 44)
-    }
-
-    private var alarmBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                SectionLabel(text: "今夜の目覚め")
-                Spacer()
-                Toggle("アラーム", isOn: Binding(get: { store.plan.enabled },
-                                              set: { on in Task { await store.setEnabled(on) } }))
-                    .labelsHidden().tint(Theme.gold).disabled(store.busy)
-            }
-            Button { store.path.append(.setup) } label: {
-                Text(store.plan.timeLabel)
-                    .font(Theme.numerals(104))
-                    .monospacedDigit()
-                    .foregroundStyle(store.plan.enabled ? Theme.ink : Theme.faint)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-            }
-            .accessibilityLabel("目覚める時刻 \(store.plan.timeLabel)。変更する")
-            TimelineView(.everyMinute) { ctx in
-                Text("\(store.nextFireLabel(now: ctx.date))・\(store.plan.repeatLabel)")
-                    .font(.system(size: 14)).foregroundStyle(Theme.muted)
-            }
-            .padding(.top, 10)
-        }
-    }
-
-    @ViewBuilder private var scenarioBlock: some View {
-        if let scenario = store.current {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionLabel(text: "目覚めの物語")
-                    Spacer()
-                    Button("変える") { store.path.append(.select) }
-                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.gold)
-                        .frame(minHeight: 44)
-                }
-                Button { store.path.append(.select) } label: {
-                    ScenarioCard(scenario: scenario, collection: store.collection, compact: false)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    private var collectionRow: some View {
-        Button { store.path.append(.collection) } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("目覚めの記録").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(store.collection.total)").font(Theme.mincho(20))
-                        Text("/ \(store.book?.totalEndings ?? 12) の結末").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.muted)
-                    }
-                }
-                Spacer()
-                VStack(spacing: 5) {
-                    ForEach(store.scenarios) { sc in
-                        let found = Double(store.collection.found(in: sc)) / Double(max(1, sc.endings.count))
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Theme.line)
-                                Capsule().fill(ScenarioTheme.of(sc.id).isLight ? Color(hex: 0x8FA1E0) : ScenarioTheme.of(sc.id).accent)
-                                    .frame(width: geo.size.width * found)
-                            }
-                        }
-                        .frame(width: 92, height: 3)
-                    }
-                }
-                Image(systemName: "chevron.right").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.leading, 12)
-            }
-            .padding(.vertical, 16).padding(.horizontal, 4)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// A scenario's card in its own palette. Used on Home and the selection list.
-struct ScenarioCard: View {
-    let scenario: Scenario
-    let collection: EndingCollection
-    var compact: Bool
-    var selected: Bool = false
-    /// Shown instead of the check mark while the story is not bought yet.
-    var price: String?
-
-    var body: some View {
-        let t = ScenarioTheme.of(scenario.id)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(scenario.latin).font(Theme.latin(12)).tracking(2.2).foregroundStyle(t.accent)
-                Spacer()
-                if let price {
-                    Label(price, systemImage: "lock.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(t.accent)
-                        .padding(.horizontal, 10).frame(height: 24).background(Capsule().fill(t.card))
-                        .overlay(Capsule().stroke(t.accent))
-                } else if selected {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(t.onAccent)
-                        .frame(width: 24, height: 24).background(Circle().fill(t.accent))
-                }
-            }
-            Text(scenario.title).font(Theme.mincho(compact ? 22 : 25)).padding(.top, compact ? 4 : 6)
-            Text(compact ? scenario.pitch : scenario.tagline)
-                .font(.system(size: compact ? 13 : 14)).lineSpacing(compact ? 5 : 6).foregroundStyle(t.sub)
-                .padding(.top, compact ? 6 : 8)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                if compact {
-                    Text("声：\(scenario.cast)").font(.system(size: 12)).foregroundStyle(t.sub)
-                } else {
-                    EndingPips(scenario: scenario, collection: collection)
-                }
-                Spacer()
-                Text("結末 \(collection.found(in: scenario)) / \(scenario.endings.count)")
-                    .font(.system(size: compact ? 12 : 13)).foregroundStyle(t.sub)
-            }
-            .padding(.top, compact ? 14 : 18)
-        }
-        .foregroundStyle(t.ink)
-        .padding(compact ? 20 : 22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .topTrailing) {
-            ScenarioEmblem(id: scenario.id, color: t.deep)
-                .frame(width: compact ? 150 : 180, height: compact ? 150 : 180)
-                .opacity(t.isLight ? 0.6 : 0.5)
-                .offset(x: compact ? 40 : 46, y: compact ? -36 : -40)
-        }
-        .background(t.card)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(selected ? t.accent : t.cardLine, lineWidth: selected ? 1.5 : 1))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct SelectView: View {
-    @EnvironmentObject private var store: AppStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var picked: ScenarioID?
-
-    var body: some View {
-        let chosen = picked ?? store.plan.scenario
-        VStack(alignment: .leading, spacing: 0) {
-            BackButton().frame(height: 44)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("今夜は、どう目覚める？").font(Theme.mincho(28))
-                    Text("止めた瞬間で、その朝の結末が決まります。")
-                        .font(.system(size: 14)).foregroundStyle(Theme.muted).padding(.top, 8)
-                    VStack(spacing: 14) {
-                        ForEach(store.scenarios) { sc in
-                            Button { picked = sc.id } label: {
-                                ScenarioCard(scenario: sc, collection: store.collection, compact: true, selected: chosen == sc.id,
-                                             price: lockedPrice(sc.id))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(chosen == sc.id ? .isSelected : [])
-                        }
-                    }
-                    .padding(.top, 24)
-                }
-                .padding(.horizontal, 4)
-                .padding(.bottom, 16)
-            }
-            Button { store.preview(chosen) } label: { Label("ためしに鳴らす", systemImage: "play") }
-                .buttonStyle(GoldButtonStyle(filled: false))
-                .disabled(store.busy)
-                .padding(.bottom, 10)
-            Button(actionLabel(chosen)) {
-                Task {
-                    if isLocked(chosen) {
-                        guard await store.buy(chosen) else { return }
-                    }
-                    if chosen != store.plan.scenario { await store.choose(chosen) }
-                    dismiss()
-                }
-            }
-            .buttonStyle(GoldButtonStyle())
-            .disabled(store.busy)
-            .padding(.bottom, 8)
-        }
-        .padding(.horizontal, 20)
-        .background(Theme.night.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
         .task { await store.stories.loadProducts() }
     }
 
-    private func isLocked(_ id: ScenarioID) -> Bool {
-        !store.stories.access.canSave(id, replacing: store.plan.scenario)
+    // MARK: the alarm, in the story's colour
+
+    private func sky(size: CGSize, top: CGFloat) -> some View {
+        let u = size.width / 390, on = store.plan.enabled
+        return ZStack {
+            palette.main
+            MagicCircle(story: story, size: 512 * u).position(x: size.width / 2, y: size.height * 0.567)
+            Image("emblem_\(story.rawValue)").resizable().frame(width: size.width, height: 400 * u)
+                .position(x: size.width / 2, y: size.height * 0.53)
+                .accessibilityHidden(true)
+            Button { store.path.append(.setup) } label: {
+                Outlined(text: store.plan.timeLabel, font: Font.clockName, size: 196 * u, fill: on ? Ink.bone : palette.main,
+                         line: Ink.black, width: 14 * u, maxWidth: size.width - 44, tight: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("目覚める時刻 \(store.plan.timeLabel)。変更する")
+            .position(x: size.width / 2, y: size.height * 0.555)
+        }
+        .frame(width: size.width, height: size.height)
+        .overlay(alignment: .top) { chips.padding(.top, max(top, 20) + 4).padding(.horizontal, 20) }
+        .overlay(alignment: .bottom) { vow.padding(.bottom, 26) }
+        .clipped()
     }
 
-    private func lockedPrice(_ id: ScenarioID) -> String? {
-        isLocked(id) ? (store.stories.price(of: id) ?? "有料") : nil
+    private var chips: some View {
+        let on = store.plan.enabled
+        return HStack(alignment: .top) {
+            Ruby(text: "覚醒の刻", ruby: "アラーム", size: 24)
+                .padding(.horizontal, 12).frame(height: 60).background(Ink.black)
+            Spacer()
+            Button { Task { await store.setEnabled(!on) } } label: {
+                HStack(spacing: 6) {
+                    Image(on ? "icon_eye" : "icon_eye_closed").resizable().frame(width: 40, height: 17)
+                    Text(on ? "開眼（ON）" : "閉眼（OFF）").font(.gothic(15))
+                }
+                .padding(.horizontal, 12).frame(height: 60).background(Ink.black)
+            }
+            .buttonStyle(.plain)
+            .disabled(store.busy)
+            .accessibilityLabel("アラーム").accessibilityValue(on ? "オン" : "オフ").accessibilityAddTraits(.isToggle)
+        }
+        .foregroundStyle(Ink.bone)
     }
 
-    private func actionLabel(_ id: ScenarioID) -> String {
-        guard isLocked(id) else { return "この目覚めにする" }
-        return store.stories.price(of: id).map { "\($0) で買って使う" } ?? "買って使う"
+    private var vow: some View {
+        Button { store.path.append(.setup) } label: {
+            VStack(spacing: 6) {
+                Text(store.plan.enabled ? store.current?.dawn ?? "" : "今は、眠りについている").font(.mincho(20)).lineLimit(1)
+                TimelineView(.everyMinute) { ctx in
+                    Text(store.countdownLabel(now: ctx.date)).font(.gothic(15)).underline()
+                }
+            }
+            .padding(.vertical, 11).frame(width: 280).background(Ink.black).foregroundStyle(Ink.bone)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: the stories
+
+    private var panel: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 4) {
+                Ruby(text: "契約の書", ruby: "物語をえらぶ", size: 20).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { store.path.append(.collection) } label: {
+                    Text("集めた結末 \(store.collection.total) / \(store.book?.totalEndings ?? 12)").font(.gothic(15)).underline()
+                        .frame(height: 44, alignment: .bottom).contentShape(Rectangle())
+                }
+                Button { showSettings = true } label: {
+                    Image(systemName: "gearshape.fill").font(.system(size: 19)).frame(width: 44, height: 44, alignment: .bottomTrailing)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("設定")
+            }
+            .buttonStyle(.plain)
+            .frame(height: 54, alignment: .bottom)
+            VStack(spacing: 8) { ForEach(store.scenarios) { row($0) } }
+                .padding(.top, 12)
+            Button { store.testNow() } label: { Ruby(text: store.current?.dare ?? "", ruby: "ためしに鳴らす", size: 25, rubySize: 14) }
+                .buttonStyle(Slab(fill: palette.main, ink: palette.onMain))
+                .padding(.top, 18)
+        }
+        .padding(.horizontal, 20)
+        .foregroundStyle(palette.ink)
+        .background(palette.ground)
+    }
+
+    private func row(_ s: Scenario) -> some View {
+        let selected = s.id == story, usable = store.stories.access.canSave(s.id, replacing: story)
+        return Button {
+            if !usable { store.path.append(.story(s.id)) } else if !selected { Task { await store.choose(s.id) } }
+        } label: {
+            HStack {
+                Ruby(text: s.title, ruby: s.ruby, size: 23, alignment: .leading)
+                Spacer(minLength: 8)
+                if selected {
+                    Tag(text: "契約中", fill: palette.main, ink: palette.onMain)
+                } else if usable {
+                    Rectangle().fill(Palette.of(s.id).main).frame(width: 14, height: 14).rotationEffect(.degrees(45)).padding(.trailing, 6)
+                    Text("\(store.collection.found(in: s))/\(s.endings.count)").font(.gothic(15, .bold))
+                } else {
+                    Image("icon_lock").resizable().frame(width: 47, height: 20).padding(.trailing, -8)
+                    Text(store.stories.price(of: s.id) ?? "有料").font(.gothic(15))
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 62)
+            .foregroundStyle(selected ? palette.ground : palette.ink)
+            .background(selected ? palette.ink : palette.ground)
+            .overlay(Rectangle().strokeBorder(palette.ink, lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.busy)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A story that has not been bought yet: what it is, a free try, and the price.
+struct StoryView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    let id: ScenarioID
+
+    var body: some View {
+        let palette = Palette.of(id)
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            if let s = store.scenario(id) {
+                VStack(spacing: 0) {
+                    ZStack {
+                        palette.main
+                        MagicCircle(story: id, size: 512 * geo.size.width / 390)
+                        VStack(spacing: 14) {
+                            Text("この物語の声").font(.gothic(15)).foregroundStyle(Ink.black)
+                            Outlined(text: "「\(s.calls[1])」", size: 46, fill: Ink.bone, line: Ink.black, width: 13, maxWidth: geo.size.width - 30)
+                        }
+                        .padding(.top, safe.top)
+                    }
+                    .overlay(alignment: .topLeading) {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left").font(.system(size: 20, weight: .black)).foregroundStyle(Ink.bone)
+                                .frame(width: 48, height: 48).background(Ink.black)
+                        }
+                        .accessibilityLabel("戻る")
+                        .padding(.leading, 20).padding(.top, max(safe.top, 20) + 4)
+                    }
+                    .clipped()
+                    details(s, palette).padding(.bottom, max(safe.bottom, 14))
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .background(palette.ground.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .preferredColorScheme(palette.darkStatus ? .light : .dark)
+        .task { await store.stories.loadProducts() }
+    }
+
+    private func details(_ s: Scenario, _ palette: Palette) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Ruby(text: s.title, ruby: s.ruby, size: 40, alignment: .leading)
+            Text(s.pitch).font(.gothic(16, .bold)).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            HStack(spacing: 8) {
+                ForEach(0..<4, id: \.self) { i in
+                    VStack(spacing: 4) {
+                        Image(i == 3 ? "icon_\(id.rawValue)" : "icon_link").resizable().frame(width: 52, height: 22)
+                        Text("？").font(.mincho(26))
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 78)
+                    .overlay(Rectangle().strokeBorder(palette.ink, lineWidth: 2))
+                }
+            }
+            .padding(.top, 18)
+            .accessibilityHidden(true)
+            Text("結末は4つ。早く目覚めるほど、いい結末になる。\n声：\(s.cast)").font(.gothic(14, .bold)).lineSpacing(4)
+                .foregroundStyle(palette.faint).padding(.top, 10)
+            Button {
+                Task {
+                    guard await store.buy(id) else { return }
+                    await store.choose(id)
+                    dismiss()
+                }
+            } label: {
+                Ruby(text: "契約する", ruby: store.stories.price(of: id).map { "\($0)で買って使う" } ?? "買って使う", size: 26, rubySize: 14)
+            }
+            .buttonStyle(Slab(fill: palette.main, ink: palette.onMain, height: 72))
+            .padding(.top, 18)
+            Button { store.preview(id) } label: { Ruby(text: s.dare, ruby: "無料でためしに鳴らす", size: 22) }
+                .buttonStyle(Slab(fill: palette.ground, ink: palette.ink, border: palette.ink, height: 62))
+                .padding(.top, 10)
+        }
+        .disabled(store.busy)
+        .padding(.horizontal, 20).padding(.top, 18)
+        .foregroundStyle(palette.ink)
+        .background(palette.ground)
     }
 }

@@ -50,7 +50,7 @@ Mezame/Resources  scenarios.json、ドラマ音声、結末の音声、効果音
 Content           台本（script.json）と、セリフ音声の元ファイル（voice/）
 Tools             音声・アイコン・Xcodeプロジェクトの生成、IPAのビルドと検査
 Docs              App Store提出用の文章と確認リスト
-Marketing         ショート動画の元データ（`bash Marketing/short01/make.sh` で作り直せる）
+Marketing         ショート動画の元データ（short01＝23秒、short02＝1週間・61秒。各フォルダの `make.sh` で作り直せる）
 ```
 
 ## 音声を作り直す（Windows）

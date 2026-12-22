@@ -153,6 +153,17 @@ struct SettingsSheet: View {
                 }
 
                 Section {
+                    Button("購入を復元") { Task { dismiss(); await store.restorePurchases() } }.disabled(store.busy)
+                } header: { Text("物語") } footer: {
+                    Text("一度買った物語は、同じApple Accountのほかの端末でも使えます。")
+                }
+
+                Section {
+                    Text("MEZAMEは、アカウントや個人情報を集めません。アラームの時刻と目覚めの記録は、このiPhoneの中だけに保存されます。購入の手続きはAppleが行います。")
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                } header: { Text("プライバシー") }
+
+                Section {
                     Button("記録をすべて消す", role: .destructive) { confirmReset = true }
                 }
             }

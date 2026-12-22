@@ -39,6 +39,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Publish IPA to the "latest" release
+        if: github.ref_name == github.event.repository.default_branch  # other branches only build and test
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

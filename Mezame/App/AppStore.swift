@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 
@@ -9,6 +10,8 @@ struct RingSession: Identifiable, Equatable {
     var ringStart: Date
     var snoozes: Int
     var isTest: Bool
+    /// Trying a story from the picker, bought or not. Never recorded or snoozed.
+    var isPreview = false
 }
 
 struct WakeResult: Equatable {
@@ -39,6 +42,8 @@ final class AppStore: ObservableObject {
 
     let alarms = AlarmService()
     let audio = AudioDirector()
+    let stories = StoryStore()
+    private var storiesChanged: AnyCancellable?
     private var observer: NSObjectProtocol?
 
     init() {
@@ -50,6 +55,7 @@ final class AppStore: ObservableObject {
             book = try? ScenarioBook.decode(data)
         }
         Haptics.enabled = settings.haptics
+        storiesChanged = stories.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     var scenarios: [Scenario] { book?.scenarios ?? [] }
@@ -64,6 +70,7 @@ final class AppStore: ObservableObject {
             Task { @MainActor in self?.openPendingWake() }
         }
         becameActive()
+        await stories.start()
     }
 
     func becameActive() {
@@ -92,6 +99,10 @@ final class AppStore: ObservableObject {
     @discardableResult
     func save(_ proposed: AlarmPlan) async -> Bool {
         guard let scenario = book?[proposed.scenario] else { return false }
+        guard stories.access.canSave(proposed.scenario, replacing: plan.scenario) else {
+            errorMessage = "「\(scenario.title)」をアラームに使うには、購入が必要です。"
+            return false
+        }
         busy = true
         defer { busy = false }
         let old = plan
@@ -124,6 +135,38 @@ final class AppStore: ObservableObject {
         await save(next)
     }
 
+    // MARK: stories
+
+    /// Returns true when the story can be used as an alarm afterwards.
+    func buy(_ id: ScenarioID) async -> Bool {
+        guard let title = book?[id]?.title else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            switch try await stories.buy(id) {
+            case .owned: return true
+            case .pending: notice = "承認待ちです。承認されると「\(title)」が使えるようになります。"
+            case .cancelled: break
+            }
+        } catch { errorMessage = error.localizedDescription }
+        return false
+    }
+
+    func restorePurchases() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let count = try await stories.restore()
+            notice = count > 0 ? "\(count)つの物語を復元しました" : "復元できる購入はありませんでした"
+        } catch { errorMessage = "購入を復元できませんでした。通信を確認して、もう一度お試しください。" }
+    }
+
+    /// Rings a story inside the app so it can be tried before buying.
+    func preview(_ id: ScenarioID) {
+        guard let scenario = book?[id] else { return }
+        ring = RingSession(alarmID: nil, scenario: scenario, ringStart: Date(), snoozes: 0, isTest: true, isPreview: true)
+    }
+
     // MARK: rings
 
     /// Plays the ring right now inside the app (nothing is recorded unless the setting allows it).
@@ -141,7 +184,7 @@ final class AppStore: ObservableObject {
         } catch { errorMessage = error.localizedDescription }
     }
 
-    var canSnooze: Bool { (ring?.snoozes ?? 0) < WakeJudge.maxSnoozes }
+    var canSnooze: Bool { ring?.isPreview != true && (ring?.snoozes ?? 0) < WakeJudge.maxSnoozes }
 
     func snooze() async {
         guard let session = ring else { return }
@@ -159,7 +202,7 @@ final class AppStore: ObservableObject {
         let elapsed = now.timeIntervalSince(session.ringStart)
         let rank = WakeJudge.rank(elapsed: elapsed, zones: session.scenario.zones, snoozes: session.snoozes)
         guard let ending = session.scenario.ending(rank: rank) else { return nil }
-        let recorded = !session.isTest || settings.recordTests
+        let recorded = !session.isPreview && (!session.isTest || settings.recordTests)
         var isNew = !collection.has(ending.id)
         if recorded {
             isNew = collection.record(ending: ending, scenario: session.scenario.id, at: now, elapsed: elapsed)
@@ -174,8 +217,9 @@ final class AppStore: ObservableObject {
 
     func closeRing(showCollection: Bool = false) {
         audio.stopAll()
+        let wasPreview = ring?.isPreview == true
         ring = nil
-        path = showCollection ? [.collection] : []
+        if !wasPreview { path = showCollection ? [.collection] : [] }
     }
 
     func resetCollection() {

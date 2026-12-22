@@ -12,6 +12,7 @@ enum Repository {
     private static let planKey = "mezame.plan.v2"
     private static let collectionKey = "mezame.collection.v2"
     private static let settingsKey = "mezame.settings.v2"
+    private static let storiesKey = "mezame.stories.v1"
 
     static func load<T: Decodable>(_ type: T.Type, key: String) -> T? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
@@ -35,6 +36,12 @@ enum Repository {
     static var settings: AppSettings {
         get { load(AppSettings.self, key: settingsKey) ?? AppSettings() }
         set { save(newValue, key: settingsKey) }
+    }
+
+    /// Last confirmed purchases, so stories show as unlocked before StoreKit answers. Refreshed on every launch.
+    static var ownedStories: Set<String> {
+        get { load(Set<String>.self, key: storiesKey) ?? [] }
+        set { save(newValue, key: storiesKey) }
     }
 }
 

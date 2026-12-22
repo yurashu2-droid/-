@@ -49,6 +49,7 @@ info = {
     "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
     "NSAlarmKitUsageDescription": "あなたが決めた時刻に、選んだ目覚めの物語でアラームを鳴らすために使います。",
     "NSSupportsLiveActivities": True,
+    "ITSAppUsesNonExemptEncryption": False,
     "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": False},
 }
 (SRC / "Resources" / "Info.plist").write_bytes(plistlib.dumps(info, sort_keys=False))
@@ -110,7 +111,7 @@ for name in ["Debug", "Release"]:
     target = {"PRODUCT_BUNDLE_IDENTIFIER": BUNDLE_ID, "PRODUCT_NAME": "$(TARGET_NAME)",
               "INFOPLIST_FILE": "Mezame/Resources/Info.plist", "GENERATE_INFOPLIST_FILE": "NO",
               "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon", "TARGETED_DEVICE_FAMILY": "1",
-              "MARKETING_VERSION": "0.1.0", "CURRENT_PROJECT_VERSION": "1", "CODE_SIGN_STYLE": "Automatic",
+              "MARKETING_VERSION": "1.0.0", "CURRENT_PROJECT_VERSION": "1", "CODE_SIGN_STYLE": "Automatic",
               "DEVELOPMENT_TEAM": "", "SWIFT_EMIT_LOC_STRINGS": "YES",
               "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks",
               "OTHER_LDFLAGS": "$(inherited) -weak_framework AlarmKit",

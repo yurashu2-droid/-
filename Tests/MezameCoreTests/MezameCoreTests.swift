@@ -93,6 +93,33 @@ final class MezameCoreTests: XCTestCase {
         XCTAssertEqual(cal.component(.weekday, from: next), 2) // Monday
     }
 
+    func testOnlyTheFirstStoryIsFree() {
+        let none = StoryAccess()
+        XCTAssertTrue(none.canUse(.dark))
+        XCTAssertFalse(none.canUse(.isekai))
+        XCTAssertFalse(none.canUse(.hero))
+        XCTAssertNil(StoryAccess.productID(for: .dark))
+        XCTAssertEqual(Set(StoryAccess.allProductIDs), ["com.raitoworks.mezame.wake.story.isekai", "com.raitoworks.mezame.wake.story.hero"])
+    }
+
+    func testBuyingUnlocksOnlyThatStory() throws {
+        let bought = StoryAccess(owned: [try XCTUnwrap(StoryAccess.productID(for: .hero))])
+        XCTAssertTrue(bought.canUse(.hero))
+        XCTAssertFalse(bought.canUse(.isekai))
+        for id in StoryAccess.allProductIDs {
+            XCTAssertEqual(StoryAccess.scenario(for: id).flatMap(StoryAccess.productID(for:)), id)
+        }
+        XCTAssertNil(StoryAccess.scenario(for: "com.raitoworks.mezame.wake.story.dark"))
+        XCTAssertNil(StoryAccess.scenario(for: "com.example.other"))
+    }
+
+    func testAnAlarmAlreadySetIsNeverLostToAPurchaseCheck() {
+        let none = StoryAccess()
+        XCTAssertTrue(none.canSave(.isekai, replacing: .isekai))
+        XCTAssertFalse(none.canSave(.isekai, replacing: .dark))
+        XCTAssertTrue(none.canSave(.dark, replacing: .isekai))
+    }
+
     func testRegisteredWakePrefersExactFireDate() {
         let fire = Date().addingTimeInterval(-12)
         let rec = RegisteredWake(id: UUID(), scenario: .isekai, isTest: true, expires: nil, plan: nil, fireDate: fire)

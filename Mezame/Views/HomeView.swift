@@ -130,6 +130,8 @@ struct ScenarioCard: View {
     let collection: EndingCollection
     var compact: Bool
     var selected: Bool = false
+    /// Shown instead of the check mark while the story is not bought yet.
+    var price: String?
 
     var body: some View {
         let t = ScenarioTheme.of(scenario.id)
@@ -137,7 +139,11 @@ struct ScenarioCard: View {
             HStack {
                 Text(scenario.latin).font(Theme.latin(12)).tracking(2.2).foregroundStyle(t.accent)
                 Spacer()
-                if selected {
+                if let price {
+                    Label(price, systemImage: "lock.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(t.accent)
+                        .padding(.horizontal, 10).frame(height: 24).background(Capsule().fill(t.card))
+                        .overlay(Capsule().stroke(t.accent))
+                } else if selected {
                     Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(t.onAccent)
                         .frame(width: 24, height: 24).background(Circle().fill(t.accent))
                 }
@@ -192,7 +198,8 @@ struct SelectView: View {
                     VStack(spacing: 14) {
                         ForEach(store.scenarios) { sc in
                             Button { picked = sc.id } label: {
-                                ScenarioCard(scenario: sc, collection: store.collection, compact: true, selected: chosen == sc.id)
+                                ScenarioCard(scenario: sc, collection: store.collection, compact: true, selected: chosen == sc.id,
+                                             price: lockedPrice(sc.id))
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(chosen == sc.id ? .isSelected : [])
@@ -203,8 +210,15 @@ struct SelectView: View {
                 .padding(.horizontal, 4)
                 .padding(.bottom, 16)
             }
-            Button("この目覚めにする") {
+            Button { store.preview(chosen) } label: { Label("ためしに鳴らす", systemImage: "play") }
+                .buttonStyle(GoldButtonStyle(filled: false))
+                .disabled(store.busy)
+                .padding(.bottom, 10)
+            Button(actionLabel(chosen)) {
                 Task {
+                    if isLocked(chosen) {
+                        guard await store.buy(chosen) else { return }
+                    }
                     if chosen != store.plan.scenario { await store.choose(chosen) }
                     dismiss()
                 }
@@ -216,5 +230,19 @@ struct SelectView: View {
         .padding(.horizontal, 20)
         .background(Theme.night.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .task { await store.stories.loadProducts() }
+    }
+
+    private func isLocked(_ id: ScenarioID) -> Bool {
+        !store.stories.access.canSave(id, replacing: store.plan.scenario)
+    }
+
+    private func lockedPrice(_ id: ScenarioID) -> String? {
+        isLocked(id) ? (store.stories.price(of: id) ?? "有料") : nil
+    }
+
+    private func actionLabel(_ id: ScenarioID) -> String {
+        guard isLocked(id) else { return "この目覚めにする" }
+        return store.stories.price(of: id).map { "\($0) で買って使う" } ?? "買って使う"
     }
 }

@@ -14,7 +14,7 @@ struct RingFlowView: View {
                 RingingView(session: session) { score in
                     store.audio.stopDrama()
                     if let r = store.finish(session, score: score) {
-                        withAnimation(.easeOut(duration: 0.25)) { result = r }
+                        withAnimation(.easeOut(duration: 0.25).paced) { result = r }
                         store.audio.playEnding(r.ending)
                     }
                 }
@@ -57,15 +57,16 @@ struct RingingView: View {
             let safe = geo.safeAreaInsets
             let size = CGSize(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom)
             let bottom = max(safe.bottom - 8, 10)
-            TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
-                let elapsed = max(0, ctx.date.timeIntervalSince(session.ringStart))
+            let small = size.height < 700, panel: CGFloat = small ? 312 : 356
+            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                let elapsed = max(0, Pace.now.timeIntervalSince(session.ringStart))
                 let stage = scenario.stage(elapsed: elapsed, snoozes: session.snoozes)
                 let palette = stage == 3 ? Palette.overslept : Palette.of(scenario.id)
                 VStack(spacing: 0) {
-                    stagePicture(size: CGSize(width: size.width, height: size.height - 356 - bottom), palette: palette, elapsed: elapsed)
+                    stagePicture(size: CGSize(width: size.width, height: size.height - panel - bottom), palette: palette, elapsed: elapsed)
                         .overlay(alignment: .top) { header(elapsed: elapsed, palette: palette).padding(.top, max(safe.top, 14)) }
-                    controls(elapsed: elapsed, stage: stage, palette: palette)
-                        .frame(height: 356, alignment: .top).padding(.bottom, bottom)
+                    controls(elapsed: elapsed, stage: stage, palette: palette, small: small)
+                        .frame(height: panel, alignment: .top).padding(.bottom, bottom)
                 }
                 .foregroundStyle(palette.ink)
                 .background(palette.ground)
@@ -95,7 +96,7 @@ struct RingingView: View {
 
     private func stagePicture(size: CGSize, palette: Palette, elapsed: Double) -> some View {
         // The design space is 390 wide with its torn edge at y = 462; small phones lose some of the empty top.
-        let k = min(size.width / 390, size.height / 392)
+        let k = size.width / 390
         // The last seconds before oversleeping: violet fire climbs the picture.
         let burn = min(1, max(0, (elapsed - scenario.zones[2] + 12) / 12))
         return ZStack(alignment: .bottom) {
@@ -139,7 +140,7 @@ struct RingingView: View {
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeOut(duration: 0.15), value: line?.t)
+        .animation(.easeOut(duration: 0.15).paced, value: line?.t)
         .allowsHitTesting(false)
     }
 
@@ -147,23 +148,23 @@ struct RingingView: View {
 
     // MARK: controls
 
-    private func controls(elapsed: Double, stage: Int, palette: Palette) -> some View {
+    private func controls(elapsed: Double, stage: Int, palette: Palette, small: Bool) -> some View {
         let fate = scenario.fate(elapsed: elapsed, snoozes: session.snoozes)
         return VStack(spacing: 0) {
             VStack(spacing: 0) {
-                ForEach(fate, id: \.self) { Text($0).font(.mincho(43)).frame(height: 52) }
+                ForEach(fate, id: \.self) { Text($0).font(.mincho(small ? 36 : 43)).frame(height: small ? 43 : 52) }
             }
             .lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             HStack(spacing: 0) { ForEach(0..<4, id: \.self) { seal($0, stage: stage, palette: palette) } }
-                .frame(height: 84)
+                .frame(height: small ? 74 : 84)
                 .padding(.vertical, 2)
                 .overlay(alignment: .top) { Rectangle().frame(height: 2) }
                 .overlay(alignment: .bottom) { Rectangle().frame(height: 2) }
                 .padding(.top, 8)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("いま目覚めると、\(scenario.ending(rank: 3 - stage)?.stars ?? "")\(scenario.marks[stage])の結末")
-            StrikeButton(game: game, scenario: scenario, palette: palette).padding(.top, 12)
+            StrikeButton(game: game, scenario: scenario, palette: palette, height: small ? 78 : 88).padding(.top, small ? 10 : 12)
             if store.canSnooze {
                 Button { Task { game.end(); await store.snooze() } } label: {
                     Ruby(text: scenario.snooze, ruby: "5分だけ寝る（あと\(WakeJudge.maxSnoozes - session.snoozes)回）", size: 18)
@@ -229,13 +230,14 @@ private struct StrikeButton: View {
     @ObservedObject var game: MiniGame
     let scenario: Scenario
     let palette: Palette
+    let height: CGFloat
 
     var body: some View {
         HStack(spacing: 16) {
             Ruby(text: scenario.strike, ruby: scenario.strikeHint, size: scenario.strike.count > 5 ? 34 : 38, rubySize: 14)
             Text(game.remaining).font(.gothic(17, .black)).monospacedDigit().fixedSize()
         }
-        .frame(maxWidth: .infinity).frame(height: 88)
+        .frame(maxWidth: .infinity).frame(height: height)
         .background(palette.ink)
         .overlay(alignment: .bottom) {
             GeometryReader { geo in
@@ -259,7 +261,7 @@ private struct StrikeButton: View {
                     .transition(.asymmetric(insertion: .scale(scale: 1.7).combined(with: .opacity), removal: .opacity))
             }
         }
-        .animation(.easeOut(duration: 0.12), value: game.judgementTick)
+        .animation(.easeOut(duration: 0.12).paced, value: game.judgementTick)
         .onTouchDown { _ in game.strike() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(scenario.strike)。\(scenario.strikeHint)")
@@ -295,12 +297,12 @@ private struct CutIn: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
-            withAnimation(.easeOut(duration: 0.14)) { open = true }
-            withAnimation(.spring(duration: 0.28, bounce: 0.3).delay(0.08)) { word = true }
+            withAnimation(.easeOut(duration: 0.14).paced) { open = true }
+            withAnimation(.spring(duration: 0.28, bounce: 0.3).delay(0.08).paced) { word = true }
             guard !call.last else { return }  // the last one stays until the ending takes over
-            try? await Task.sleep(for: .seconds(1.25))
-            withAnimation(.easeIn(duration: 0.16)) { open = false; word = false }
-            try? await Task.sleep(for: .seconds(0.2))
+            try? await Task.sleep(for: .seconds(1.25 * Pace.slow))
+            withAnimation(.easeIn(duration: 0.16).paced) { open = false; word = false }
+            try? await Task.sleep(for: .seconds(0.2 * Pace.slow))
             done()
         }
     }

@@ -25,7 +25,7 @@ const ART=n=>`../../Mezame/Resources/Assets.xcassets/Art/${n}.imageset/${n}.png`
 /** 結末の絵。幅 w、上端 y */
 function ending(id,x,y,w,k=1){const h=w*1768/1326;g.drawImage(art(`end_${id}_back`),x,y,w,h);g.save();g.translate(x+w/2,y+h/2);g.scale(k,k);g.drawImage(art(`end_${id}`),-w/2,-h/2,w,h);g.restore()}
 const cache=new Map();
-async function frame(t,i){const f=FOOTAGE[i];if(!f)return null;const n=f.img[cl(Math.round(t*30)-f.first,0,f.img.length-1)],u=`frames/${f.clip}/${String(n).padStart(4,'0')}.jpg`;if(!cache.has(u)){const im=new Image();im.src=u;await im.decode();cache.set(u,im);if(cache.size>8)cache.delete(cache.keys().next().value)}return cache.get(u)}
+async function frame(t,i){const f=FOOTAGE[i];if(!f)return null;const n=f.img[cl(Math.round(t*30)-f.first,0,f.img.length-1)],u=`frames/${f.clip}/${String(n).padStart(5,'0')}.jpg`;if(!cache.has(u)){const im=new Image();im.src=u;await im.decode();cache.set(u,im);if(cache.size>8)cache.delete(cache.keys().next().value)}return cache.get(u)}
 // --- 部品
 function tag(s,x,y,px,bg,ink,{al='left',rot=0,k=1}={}){g.save();g.font=fnt(px,'z');const w=g.measureText(s).width+px*.8,h=px*1.5;g.translate(x,y);g.rotate(rot);g.scale(k,k);const l=al=='left'?0:al=='right'?-w:-w/2;box(l,-h/2,w,h,bg);txt(s,l+w/2,px*.04,px,ink,{f:'z'});g.restore()}
 const slot=i=>[540+(i-3)*140,214],SW=128,SH=158;

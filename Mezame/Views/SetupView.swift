@@ -18,7 +18,7 @@ struct SetupView: View {
                 VStack(spacing: 0) {
                     HStack(spacing: 4) {
                         NumeralWheel(range: 0..<24, selection: $draft.hour, ink: palette.onMain, label: "時") { "\($0)" }.frame(width: 150)
-                        Text(":").font(.clock(92)).offset(y: -6)
+                        Text(":").font(.clock(92)).offset(y: -6).opacity(0.75)  // the system dims its rows this much
                         NumeralWheel(range: 0..<60, selection: $draft.minute, ink: palette.onMain, label: "分") { String(format: "%02d", $0) }.frame(width: 150)
                     }
                     .foregroundStyle(palette.onMain)

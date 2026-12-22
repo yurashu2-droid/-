@@ -1,7 +1,8 @@
 """ショート動画2本目「1週間の目覚め」の音声とタイミング（timeline.json）を作る。
 
 画面はアプリの録画（../footage）。セリフの間と目覚める直前は実際の速さ、それ以外は早送りにするので、
-声とアプリの字幕が必ず合う。segs は [動画の秒, 鳴ってからの秒] の折れ線。
+声とアプリの字幕が必ず合う。segs は [動画の秒, 鳴ってからの秒] の折れ線で、録画（Tools/record_app.sh）もこれに従う。
+目覚める秒は、最後の一打（0.9秒前）が拍に乗るように選ぶ（拳は1.2秒、鼓動は0.9秒ごと）。録画したあとにもう一度実行すると、叩く音が入る。
 """
 import json, os, sys
 from pathlib import Path
@@ -36,9 +37,9 @@ def bed(clip, at, dur, g, skip=6.0, a=.12, r=.25):
 
 class Day:
     def __init__(s, name, clip, story, kanji, rank, sec, at, intro=.6):
-        log = FOOT / f'{clip}.json'; s.log = json.load(open(log)) if log.exists() else dict(elapsed=float(sec), taps=[])
-        s.sec = s.log['elapsed']; s.story = story; s.t0 = at; s.segs = [[at, .25], [at + intro, .25 + intro]]
-        s.d = dict(day=name, clip=clip, story=story, kanji=kanji, rank=rank, sec=sec, t0=round(at, 3)); T['days'].append(s.d)
+        log = FOOT / f'{clip}.json'; s.log = json.load(open(log)) if log.exists() else dict(taps=[])
+        s.sec = sec; s.story = story; s.t0 = at; s.segs = [[at, 0], [at + intro, intro]]
+        s.d = dict(day=name, clip=clip, story=story, kanji=kanji, rank=rank, sec=int(sec), wake_sec=sec, t0=round(at, 3)); T['days'].append(s.d)
         tr.add(max(0, at - .14), A.s_whoosh(.3), .3)
         for b in (0, .13, .26): tr.add(at + b, A.s_beep(.09, 1000), .5)
     now = property(lambda s: s.segs[-1][0])
@@ -74,33 +75,33 @@ tr.add(.72, A.s_clash(), .35); tr.add(T['title'] - .3, A.s_whoosh(.5), .35); tr.
 for i in range(7): tr.add(T['title'] + .3 + i * .06, A.s_tick(), .7)
 bed(A.s_drone(12, 55, 400), 0, t + .1, .7)
 # 月: 女神より先に
-d = Day('月', 'mon', 'isekai', '光', 3, 14, t, .7); tr.add(t + .4, A.s_flatline(.9), .35); a = d.skip(11.0); say('isekai_cue_00', 'halo', a + .1, 1.0, 1.08)
+d = Day('月', 'mon', 'isekai', '光', 3, 14.4, t, .7); tr.add(t + .4, A.s_flatline(.9), .35); a = d.skip(11.4); say('isekai_cue_00', 'halo', a + .1, 1.0, 1.08)
 w = d.wake(3.0); tr.add(w - SLAM, A.s_sparkle(), .4); say('isekai_3_00', 'halo', w - .75, 1.1, 1.1, part=slice(0, 2)); e = say('isekai_3_01', 'halo', w + .85, 1.05, 1.08, .1, slice(1, 3))
 bed(A.s_pad(24, 220), t, e + .3 - t, 1.5); t = d.close(e + .3)
 # 火: 拳の味
-d = Day('火', 'tue', 'dark', '拳', 2, 24, t); a = d.skip(19.95); hit(a + .08); e = say('dark_cue_03', 'near', a + .12, 1.3); d.real(e + .1); w = d.wake()
+d = Day('火', 'tue', 'dark', '拳', 2, 24.9, t); a = d.skip(19.95); hit(a + .08); e = say('dark_cue_03', 'near', a + .12, 1.3); d.real(e + .1); w = d.wake()
 e = say('dark_2_00', 'near', w + .35, 1.15, part=slice(0, 1)); e = say('dark_2_01', 'near', e + .3, 1.15); bed(A.s_drone(20, 41, 380), t, e + .3 - t, 1.0); t = d.close(e + .4)
 # 水: 名を呼ぶ声
-d = Day('水', 'wed', 'hero', '名', 2, 34, t, .45); a = d.skip(28.0); e = say('hero_cue_04', 'crowd', a + .05, 1.0, dur=1.9); d.real(e); w = d.wake(); tr.add(w - SLAM, A.s_clash(), .4)
+d = Day('水', 'wed', 'hero', '名', 2, 34.2, t, .45); a = d.skip(28.0); e = say('hero_cue_04', 'crowd', a + .05, 1.0, dur=1.9); d.real(e); w = d.wake(); tr.add(w - SLAM, A.s_clash(), .4)
 e = say('hero_2_00', 'near', w + .25, 1.1, 1.06, .18, slice(2, 4)); say('hero_2_01', 'crowd', e - .1, 1.1); c = e + .95; k = t
 while k < c: tr.add(k, A.s_drum(), .5); tr.add(k + .375, A.s_drum(), .22); k += .75
 bed(A.s_murmur(20), t, c - t, .35); t = d.close(c)
 # 木: 村人A
-d = Day('木', 'thu', 'isekai', '村', 1, 66, t, .45); a = d.skip(61.0, .4); e = say('isekai_cue_08', 'halo', a + .05, 1.05, 1.18, .12); d.real(e); w = d.wake(); tr.add(w + .2, A.s_wobble(), .35)
+d = Day('木', 'thu', 'isekai', '村', 1, 66.6, t, .45); a = d.skip(61.0, .4); e = say('isekai_cue_08', 'halo', a + .05, 1.05, 1.18, .12); d.real(e); w = d.wake(); tr.add(w + .2, A.s_wobble(), .35)
 e = say('isekai_1_01', 'halo', w + .35, 1.05, 1.08, .16, slice(0, 2)); bed(A.s_pad(24, 196), t, e + .5 - t, 1.4); t = d.close(e + .55)
 # 金: 最後の砦
-d = Day('金', 'fri', 'hero', '砦', 1, 78, t, .45); a = d.skip(62.0, .4); hit(a, 1.0); e = say('hero_cue_08', 'near', a + .08, 1.15, 1.04); d.real(e); w = d.wake()
+d = Day('金', 'fri', 'hero', '砦', 1, 78.2, t, .45); a = d.skip(62.0, .4); hit(a, 1.0); e = say('hero_cue_08', 'near', a + .08, 1.15, 1.04); d.real(e); w = d.wake()
 e = say('hero_1_01', 'cave', w + .35, 1.15, 1.08, .16); k = t
 while k < e: tr.add(k, A.s_drum(), .62); tr.add(k + .28, A.s_drum(), .3); k += .56
 for q in (.9, 1.7, 3.6, 4.9): tr.add(t + q, A.s_clash(), .3)
 bed(A.s_drone(20, 49, 500), t, e + .3 - t, .9); t = d.close(e + .35)
 # 土: スライム。時間切れの瞬間に画面が紫へ変わる
-d = Day('土', 'sat', 'isekai', '粘', 0, 92, t, .45); a = d.skip(81.0, .4); e = say('isekai_cue_10', 'halo', a + .05, 1.05, 1.0, .2, slice(0, 3)); k = a + .05
+d = Day('土', 'sat', 'isekai', '粘', 0, 91.8, t, .45); a = d.skip(81.0, .4); e = say('isekai_cue_10', 'halo', a + .05, 1.05, 1.0, .2, slice(0, 3)); k = a + .05
 while k < e: tr.add(k, A.s_tick(), .9); k += .25
 d.real(e); a = d.skip(89.7); z = a + .3; T['violet'] = [round(z, 3)]; tr.add(z, A.s_impact(.5), .8); say('isekai_0_00', 'halo', z + .05, 1.1, 1.05, .1); w = d.wake(9); T['slime'] = round(w + .2, 3); tr.add(w + .2, A.s_wobble(), .8)
 e = say('isekai_0_01', 'halo', w + .45, 1.1, 1.02, .2); tr.add(e - .9, A.s_wobble(), .4); bed(A.s_pad(24, 208), t, z - t, 1.4, r=.05); bed(A.s_pad(24, 175), z, e + .3 - z, 1.2); t = d.close(e + .3)
 # 日: 新しい魔王
-d = Day('日', 'sun', 'dark', '魔', 0, 92, t, .45); a = d.skip(78.0, .4); e = say('dark_cue_12', 'dark', a + .05, 1.0, 1.12); d.real(e)
+d = Day('日', 'sun', 'dark', '魔', 0, 92.1, t, .45); a = d.skip(78.0, .4); e = say('dark_cue_12', 'dark', a + .05, 1.0, 1.12); d.real(e)
 bed(A.s_drone(20, 41, 380), t, e - t + .1, 1.1); k = t + .2
 while k < e: tr.add(k, A.s_heart(), .6); k += .8
 a = d.skip(89.7); z = a + .3; T['violet'].append(round(z, 3)); hit(z, 1.3); tr.add(z - .7, A.s_swell(.8, 44), .5); w = d.wake(9)

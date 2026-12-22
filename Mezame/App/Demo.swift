@@ -4,9 +4,11 @@ import SwiftUI
 /// Plays the app by itself so real screens can be recorded for the store page and videos
 /// (see Tools/record_app.sh). Debug builds only: a release build contains none of this.
 ///
-/// Launch arguments: `-demo ring -story dark -wake 24 -clock 6:30 -have isekai_3:14,dark_2:24`
+/// Launch arguments: `-demo ring -story dark -wake 24.9 -clock 6:30 -have isekai_3:14 -slow 4 -segs 0:0,0.6:0.6,0.9:20`
+/// `segs` says how far the ring is (seconds) at each moment of the finished video, so long waits are skipped;
+/// `slow` stretches that video while filming, because the simulator draws too few frames in real time.
 /// Other scenes for still pictures: `home`, `off`, `setup`, `collection`, `offer` (a story not bought yet),
-/// `still -at 17` (ringing for 17 seconds), `end -ending dark_2`.
+/// `still -at 17` (ringing for 17 seconds), `end -ending dark_2`, `card -ending dark_2` (the shared picture).
 @MainActor
 enum Demo {
     private static var args: UserDefaults { .standard }
@@ -16,7 +18,20 @@ enum Demo {
     private static var wake: Double { args.double(forKey: "wake") }
 
     /// The ring starts on a whole minute, so the clock on screen and the seconds agree.
-    private static let ringStart = Date(timeIntervalSince1970: ((Date().timeIntervalSince1970 + 5) / 60).rounded(.up) * 60)
+    private static let ringStart = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 60).rounded(.down) * 60)
+    static let slow = max(1, UserDefaults.standard.double(forKey: "slow"))
+    private static let segs = (UserDefaults.standard.string(forKey: "segs") ?? "0:0").split(separator: ",")
+        .map { $0.split(separator: ":").compactMap { Double($0) } }
+    private static var begin: Date?
+
+    /// The time to show while filming a ring.
+    static var now: Date? {
+        guard scene == "ring" else { return nil }
+        let t = begin.map { Date().timeIntervalSince($0) / slow } ?? 0
+        guard let i = segs.lastIndex(where: { $0[0] <= t }) else { return ringStart }
+        let a = segs[i], b = i + 1 < segs.count ? segs[i + 1] : [a[0] + 1, a[1] + 1]
+        return ringStart.addingTimeInterval(a[1] + (t - a[0]) / (b[0] - a[0]) * (b[1] - a[1]))
+    }
     private static var taps: [[Double]] = []
 
     /// Sets the clock and the saved state before the store reads them.
@@ -55,9 +70,9 @@ enum Demo {
             let start = Date().addingTimeInterval(-args.double(forKey: "at"))
             store.ring = RingSession(alarmID: nil, scenario: scenario, ringStart: start, snoozes: 0, isTest: false)
         case "ring":
-            // A plain green screen until the exact moment of the ring marks 0 seconds in the recording.
+            // A plain green screen until the moment of the ring marks 0 seconds in the recording.
             DemoCover.State.shared.on = true
-            try? await Task.sleep(for: .seconds(max(0, ringStart.timeIntervalSinceNow)))
+            try? await Task.sleep(for: .seconds(3))
             guard let scenario = store.scenario(story) else { return }
             withTransaction(instant) {
                 store.ring = RingSession(alarmID: nil, scenario: scenario, ringStart: ringStart, snoozes: 0, isTest: false)
@@ -66,31 +81,32 @@ enum Demo {
         }
     }
 
-    /// Clears the mini-game so that the wake lands on `-wake` seconds.
+    /// Starts the filmed clock and clears the mini-game so that the wake lands on `-wake` seconds.
     static func autoplay(_ game: MiniGame) {
         guard scene == "ring" else { return }
-        let pad = CGSize(width: 132, height: 132)
-        let lead = game.kind == .seal ? 3.2 : game.period * 4
+        begin = Date()
+        let gap = game.kind == .seal ? 0.29 : game.period, count = game.kind == .seal ? 12 : MiniGame.timingGoal
         Task { @MainActor in
-            var last = -9.0
-            while !game.done {
-                let now = Date().timeIntervalSince(ringStart)
-                let ready = game.kind == .seal ? now - last >= 0.29 : (game.phase < 0.12 && now - last > game.period * 0.6)
-                if now >= wake - 0.9 - lead, ready {
-                    last = now
-                    let at = game.kind == .seal ? CGPoint(x: game.target.x * pad.width, y: game.target.y * pad.height)
-                                                : CGPoint(x: pad.width / 2, y: pad.height / 2)
-                    taps.append([now, at.x / pad.width, at.y / pad.height])
-                    game.tap(at: at, in: pad)
+            var due = (0..<count).map { wake - 0.9 - Double(count - 1 - $0) * gap }
+            while !game.done, !due.isEmpty {
+                while let next = due.first, Pace.now.timeIntervalSince(ringStart) >= next, !game.done {
+                    due.removeFirst()
+                    taps.append([next, game.target.x, game.target.y])
+                    game.demoHit()
                 }
                 try? await Task.sleep(for: .milliseconds(8))
             }
         }
     }
 
+    static func card(_ store: AppStore) -> WakeResult? {
+        guard scene == "card", let scenario = store.scenario(story), let start = Calendar.current.dateInterval(of: .minute, for: Date())?.start else { return nil }
+        return result(RingSession(alarmID: nil, scenario: scenario, ringStart: start, snoozes: 0, isTest: false))
+    }
+
     /// `end`: the ending to open with, without playing the ring first.
     static func result(_ session: RingSession) -> WakeResult? {
-        guard scene == "end", let e = session.scenario.endings.first(where: { $0.id == args.string(forKey: "ending") }) else { return nil }
+        guard scene == "end" || scene == "card", let e = session.scenario.endings.first(where: { $0.id == args.string(forKey: "ending") }) else { return nil }
         let seconds = [94.0, 66, 24, 14][e.rank]
         return WakeResult(scenario: session.scenario, ending: e, elapsed: seconds, score: GameScore(hits: 5, perfects: 4, taps: 6, label: "ピッタリ 4 / 5"),
                           isNew: true, recorded: true, wokeAt: (Calendar.current.dateInterval(of: .minute, for: session.ringStart)?.start ?? session.ringStart).addingTimeInterval(seconds))
@@ -115,9 +131,11 @@ struct DemoCover: View {
         @Published var on = false
     }
     @ObservedObject private var state = State.shared
+    @EnvironmentObject private var store: AppStore
 
     var body: some View {
         if state.on { Color(red: 0, green: 1, blue: 0).ignoresSafeArea() }
+        if let result = Demo.card(store) { ZStack { Color.gray; ShareCard(result: result) }.ignoresSafeArea() }
     }
 }
 #endif

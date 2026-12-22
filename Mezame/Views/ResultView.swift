@@ -15,7 +15,7 @@ struct ResultView: View {
             VStack(spacing: 0) {
                 Color.clear
                     .frame(height: height - 318 - bottom)
-                    .overlay(alignment: .bottom) { EndingArt(id: result.ending.id, revealed: revealed).frame(width: geo.size.width) }
+                    .overlay(alignment: .bottom) { EndingArt(id: result.ending.id, revealed: revealed, room: height - 318 - bottom).frame(width: geo.size.width) }
                     .clipped()
                     .overlay(alignment: .top) { tags.padding(.top, max(safe.top, 16) + 6) }
                 details.frame(height: 318, alignment: .top).padding(.bottom, bottom)
@@ -26,7 +26,7 @@ struct ResultView: View {
         .background { ZStack { palette.ground; Self.artTop(result, palette).frame(maxHeight: .infinity, alignment: .top) }.ignoresSafeArea() }
         .preferredColorScheme(.dark)
         .onAppear {
-            withAnimation(.spring(duration: 0.4, bounce: 0.35).delay(0.25)) { revealed = true }
+            withAnimation(.spring(duration: 0.4, bounce: 0.35).delay(0.25).paced) { revealed = true }
             shareImage = Self.render(result)
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: revealed) { _, _ in store.settings.haptics }

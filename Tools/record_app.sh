@@ -37,35 +37,37 @@ xcrun simctl install "$UDID" build/Sim/Build/Products/Debug-iphonesimulator/MEZA
 launch() { xcrun simctl launch --terminate-running-process "$UDID" $APPID -AppleLanguages '(ja)' -AppleLocale ja_JP "$@" > /dev/null; }
 bar() { xcrun simctl status_bar "$UDID" override --time "$1" --batteryState discharging --batteryLevel 100 --cellularBars 4 --wifiBars 3; }
 
-week=(isekai_3:14 dark_2:24 hero_2:34 isekai_1:66 hero_1:78 isekai_0:92 dark_0:92)
+week=(isekai_3:14 dark_2:24 hero_2:34 isekai_1:66 hero_1:78 isekai_0:91 dark_0:92)
+SLOW=4  # シミュレータは1秒に10コマも描けないので、ゆっくり動かして撮り、動画にするときに速さを戻す
 have() { local IFS=,; echo "${week[*]:0:$1}"; }
 
-clip() {  # 名前 何日目(0-6) 物語 秒数
+clip() {  # 名前。何をどの速さで見せるかは Marketing/short02/timeline.json（mix.py が作る）に従う
   bar 6:30
-  local data log="build/$1.rec.log" raw="build/$1.mov"
+  local data log="build/$1.rec.log" raw="build/$1.mov" n story wake segs tail
+  read -r n story wake segs tail < <(python3 - "$1" "$SLOW" <<'PY'
+import json, sys
+days = json.load(open("Marketing/short02/timeline.json"))["days"]
+n, d = next((i, d) for i, d in enumerate(days) if d["clip"] == sys.argv[1])
+print(n, d["story"], d["wake_sec"], ",".join(f"{t - d['t0']:.3f}:{e:.3f}" for t, e in d["segs"]), (d["end"] - d["wake"] + .5) * float(sys.argv[2]))
+PY
+)
   data=$(xcrun simctl get_app_container "$UDID" $APPID data)
   rm -f "$data/Documents/demo.json" "$raw"
   xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$raw" 2> "$log" &
   local rec=$!
   for _ in $(seq 60); do grep -q "Recording started" "$log" && break; sleep .5; done
-  launch -demo ring -story "$3" -wake "$4" -clock 6:30 -have "$(have "$2")"
-  for _ in $(seq $(($4 + 100))); do [[ -s "$data/Documents/demo.json" ]] && break; sleep 1; done
-  sleep 6
+  launch -demo ring -story "$story" -wake "$wake" -clock 6:30 -have "$(have "$n")" -slow "$SLOW" -segs "$segs"
+  for _ in $(seq 180); do [[ -s "$data/Documents/demo.json" ]] && break; sleep 1; done
+  sleep "$tail"
   kill -INT $rec; wait $rec || true
   cp "$data/Documents/demo.json" "$OUT/$1.json"
   "$FFMPEG" -y -loglevel error -i "$raw" -an -vf "fps=30,scale=804:-2" -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p "$OUT/$1.mp4"
-  echo "$1: $(cat "$OUT/$1.json")"
+  echo "$1: $(cut -c1-300 "$OUT/$1.json")"
 }
 
 for c in "$@"; do
   case $c in
-    mon) clip mon 0 isekai 14 ;;
-    tue) clip tue 1 dark 24 ;;
-    wed) clip wed 2 hero 34 ;;
-    thu) clip thu 3 isekai 66 ;;
-    fri) clip fri 4 hero 78 ;;
-    sat) clip sat 5 isekai 92 ;;
-    sun) clip sun 6 dark 92 ;;
+    mon|tue|wed|thu|fri|sat|sun) clip "$c" ;;
     looks-dark|looks-isekai|looks-hero)
       s=${c#looks-}
       bar 6:30; mkdir -p "$OUT/looks"; pre="${DEVICE:+small_}"
@@ -81,7 +83,8 @@ for c in "$@"; do
       shot "setup_$s" -demo setup -story $s
       shot "offer_$s" -demo offer -story $s
       shot "off_$s" -demo off -story $s
-      for r in 3 2 1 0; do shot "end_${s}_$r" -demo end -story $s -ending ${s}_$r; done ;;
+      for r in 3 2 1 0; do shot "end_${s}_$r" -demo end -story $s -ending ${s}_$r; done
+      shot "card_$s" -demo card -story $s -ending ${s}_3 ;;
     stills)
       for s in dark isekai hero; do
         bar 23:12; launch -demo home -story $s -clock 23:12 -have "$(have 7)"; sleep 6; xcrun simctl io "$UDID" screenshot "$OUT/home_$s.png"

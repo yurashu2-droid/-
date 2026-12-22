@@ -1,7 +1,7 @@
-# 1行 = Mac 1台で撮るもの。mon〜sun（鳴ってから起きるまで）/ looks-物語（全画面の確認用）/ stills（App Store用）
+# 1行 = Mac 1台で撮るもの。mon〜sun（動画に使う1日分。内容は short02/timeline.json）/ looks-物語（全画面の確認用）/ stills（App Store用）
 # 行の先頭に device=iPhone_SE と書くと、その機種で撮る（ファイル名の頭に small_ がつく）
-looks-dark looks-hero
-looks-isekai stills
-device=iPhone_SE looks-dark looks-isekai
-mon tue wed sun
-thu fri sat
+mon tue wed thu
+fri sat sun
+device=iPhone_SE looks-dark
+device=iPhone_SE looks-isekai looks-hero
+looks-dark stills

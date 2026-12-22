@@ -13,7 +13,7 @@ struct HomeView: View {
             let height = geo.size.height + safe.top + safe.bottom
             ScrollView {
                 VStack(spacing: 0) {
-                    sky(size: CGSize(width: geo.size.width, height: max(400, height - 372 - max(safe.bottom, 14))), top: safe.top)
+                    sky(size: CGSize(width: geo.size.width, height: max(318, height - 372 - max(safe.bottom, 14))), top: safe.top)
                     panel.padding(.bottom, max(safe.bottom, 14))
                 }
                 .animation(.easeOut(duration: 0.3), value: story)
@@ -30,7 +30,7 @@ struct HomeView: View {
     // MARK: the alarm, in the story's colour
 
     private func sky(size: CGSize, top: CGFloat) -> some View {
-        let u = size.width / 390, on = store.plan.enabled
+        let u = size.width / 390, on = store.plan.enabled, small = size.height < 400
         return ZStack {
             palette.main
             MagicCircle(story: story, size: 512 * u).position(x: size.width / 2, y: size.height * 0.567)
@@ -44,11 +44,11 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("目覚める時刻 \(store.plan.timeLabel)。変更する")
-            .position(x: size.width / 2, y: size.height * 0.555)
+            .position(x: size.width / 2, y: size.height * (small ? 0.525 : 0.555))
         }
         .frame(width: size.width, height: size.height)
         .overlay(alignment: .top) { chips.padding(.top, max(top, 20) + 4).padding(.horizontal, 20) }
-        .overlay(alignment: .bottom) { vow.padding(.bottom, 26) }
+        .overlay(alignment: .bottom) { vow.padding(.bottom, small ? 12 : 26) }
         .clipped()
     }
 
@@ -162,7 +162,7 @@ struct StoryView: View {
                     .overlay { Color.clear.overlay { MagicCircle(story: id, size: 512 * geo.size.width / 390) }.mask { StatusFade(height: safe.top) } }
                     .overlay {
                         VStack(spacing: 14) {
-                            Text("この物語の声").font(.gothic(15)).foregroundStyle(Ink.black)
+                            Tag(text: "この物語の声", fill: Ink.black, ink: Ink.bone, size: 15)
                             Outlined(text: "「\(s.calls[1])」", size: 46, fill: Ink.bone, line: Ink.black, width: 13, maxWidth: geo.size.width - 30)
                         }
                         .padding(.top, safe.top)
@@ -176,7 +176,7 @@ struct StoryView: View {
                         .padding(.leading, 20).padding(.top, max(safe.top, 20) + 4)
                     }
                     .clipped()
-                    details(s, palette).padding(.bottom, max(safe.bottom, 14))
+                    details(s, palette).fixedSize(horizontal: false, vertical: true).padding(.bottom, max(safe.bottom, 14))
                 }
                 .ignoresSafeArea()
             }

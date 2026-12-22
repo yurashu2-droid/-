@@ -60,12 +60,17 @@ struct MagicCircle: View {
 struct EndingArt: View {
     let id: String
     var revealed = true
+    /// Height left for it on screen. Where that is short, the kanji shrinks so its head stays in view.
+    var room: CGFloat = .infinity
     var body: some View {
         ZStack {
             Image("end_\(id)_back").resizable()
-            Image("end_\(id)").resizable()
-                .scaleEffect(revealed ? 1 : 2.2)
-                .opacity(revealed ? 1 : 0)
+            GeometryReader { geo in
+                Image("end_\(id)").resizable()
+                    .scaleEffect(revealed ? 1 : 2.2)
+                    .opacity(revealed ? 1 : 0)
+                    .scaleEffect(min(1, room / (geo.size.height * 0.86)), anchor: .bottom)
+            }
         }
         .aspectRatio(390.0 / 520, contentMode: .fill)
         .accessibilityHidden(true)

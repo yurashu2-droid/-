@@ -203,7 +203,7 @@ final class AppStore: ObservableObject {
     }
 
     func finish(_ session: RingSession, score: GameScore) -> WakeResult? {
-        let now = Date()
+        let now = Pace.now
         let elapsed = now.timeIntervalSince(session.ringStart)
         let rank = WakeJudge.rank(elapsed: elapsed, zones: session.scenario.zones, snoozes: session.snoozes)
         guard let ending = session.scenario.ending(rank: rank) else { return nil }

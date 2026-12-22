@@ -25,6 +25,7 @@ def clip(d):
     zero = green[-1] + 1; a, b = int(np.floor(d['t0'] * FPS)), int(np.ceil((d['end'] + TAIL) * FPS)) + 1
     want = [min(len(small) - 1, zero + max(0, round((f / FPS - d['t0']) * SLOW * FPS))) for f in range(a, b)]; use = sorted(set(want)); tmp = out / name; tmp.mkdir(parents=True)
     w, h = Image.open(io.BytesIO(subprocess.run([FF, '-v', 'error', '-i', str(path), '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', '-'], capture_output=True, check=True).stdout)).size
+    need = zero + round((d['end'] - d['t0']) * SLOW * FPS); assert need <= len(small) + FPS, f'{name}: 緑が消えたあとの録画が{(need - len(small)) / FPS:.0f}秒足りない（画面が固まっていた）'
     left = set(use)
     for i, f in enumerate(frames(path, 'null', w, h)):
         if i in left: Image.fromarray(f).save(tmp / f'{i:05d}.jpg', quality=93)

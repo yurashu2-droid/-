@@ -36,18 +36,19 @@ function strip(t){box(-60,-60,W+120,372,BK);torn(316,true,BK);T.days.forEach((D,
   box(-26,-SH/2-24,52,48,got?BK:cur?BO:BK);txt(D.day,0,-SH/2,38,got?BO:cur?BK:FAINT,{f:'z'});g.restore()})}
 const PW=740,PH=PW*2622/1206,PX=(W-PW)/2,PY=356;
 /** 1日ぶん。端末の画面はアプリの録画そのもの */
-async function day(t,i){const D=T.days[i],w=t-D.wake,woke=w>=0,late=(!D.rank)&&t>=T.violet[i-5],p=late?P.late:P[D.story],im=await frame(t,i);
+async function day(t,i){const D=T.days[i],w=t-D.wake,late=(!D.rank)&&t>=T.violet[i-5],p=late?P.late:P[D.story],im=await frame(t,i);
   rays(540,880,t,p.c,p.d);if(!im)return;
   // 目覚めの一打で寄り、結末で少し戻す
-  const slam=t-(D.wake-.9),z=slam<0?1:slam<.9?lerp(1,1.1,pr(slam,0,.16,'power4.out')):lerp(1.1,1.05,pr(w,0,.3,'power3.out'))+cl(w/3)*.03;
+  const slam=t-(D.wake-.9),z=slam<0?1:slam<.9?lerp(1,1.1,pr(slam,0,.16,'power4.out')):lerp(1.1,1.02,pr(w,0,.3,'power3.out'))+cl(w/3)*.03;
   g.save();g.translate(540,960);g.scale(z,z);g.translate(-540,-960);
-  const x0=PX/2/1.02;vert(D.day+'曜日',x0-6,560,104,p.on,{st:0});
-  if(woke&&w>.2){const s=D.rank?`${D.sec}秒`:'寝坊',k=pr(w,.2,.25,'back.out(2.5)'),x=W-x0+6;D.rank?(txt(String(D.sec),x,560,118,p.on,{f:'z',k}),txt('秒で',x,668,70,p.on,{k}),vert('目覚め',x,768,96,p.on,{k})):vert('寝坊',x,580,128,p.on,{k})}
   g.fillStyle=BK;rr(PX-15,PY-15,PW+30,PH+30,104);g.fill();g.strokeStyle=BO;g.lineWidth=5;rr(PX-15,PY-15,PW+30,PH+30,104);g.stroke();
   g.save();rr(PX,PY,PW,PH,90);g.clip();g.drawImage(im,PX,PY,PW,PH);g.restore();
   // 指の当たったところ
-  for(const[a]of D.taps||[]){const b=t-a;if(b<0||b>.3)continue;const k=b/.3,x=540,y=PY+PH*.858;g.strokeStyle=p.c;g.globalAlpha=1-k;g.lineWidth=14*(1-k)+3;g.beginPath();g.arc(x,y,40+110*pr(b,0,.3,'power3.out'),0,7);g.stroke();g.globalAlpha=1}
+  for(const[a,ax,ay]of D.taps||[]){const b=t-a;if(b<0||b>.3)continue;const u=PW/402,k=b/.3,x=ax==null?540:PX+ax*402*u,y=ax==null?PY+PH*.858:PY+(502.6-(1-ay)*480*402/390)*u;g.globalAlpha=1-k;g.beginPath();g.arc(x,y,40+110*pr(b,0,.3,'power3.out'),0,7);for(const[c,n]of[[BK,30],[BO,16]]){g.strokeStyle=c;g.lineWidth=n*(1-k)+3;g.stroke()}g.globalAlpha=1}
   g.restore();
+  // 両脇の文字。端末が寄っても切れないように、画面に固定する
+  vert(D.day+'曜日',62,560,88,p.on);
+  if(w>.2){const k=pr(w,.2,.25,'back.out(2.5)'),x=W-60;D.rank?(txt(String(D.sec),x,556,92,p.on,{f:'z',k}),vert('秒で目覚め',x,650,80,p.on,{k})):vert('寝坊',x,566,100,p.on,{k})}
   const fl=Math.min(slam>=0?slam:9,w>=.2?w-.2:9);if(fl<.13)box(-60,-60,W+120,H+120,`rgba(244,241,250,${.75*(1-fl/.13)})`)}
 const RK={'光':'isekai_3','拳':'dark_2','名':'hero_2','砦':'hero_1'};
 function hook(t){const c=T.cuts.findLastIndex(x=>t>=x),k='光拳名砦'[c],id=RK[k],q=P[id.split('_')[0]],a=t-T.cuts[c],on=t>=T.title,b=t-T.title;

@@ -64,7 +64,7 @@ class Day:
         for q in s.log['taps']:
             v = float(np.interp(q[0], y, x))
             if v - last < .12 or v > s.w - SLAM - .05: continue
-            last = v; hits.append([round(v, 3), q[1], q[2]])
+            last = v; hits.append([round(v, 3), *(q[1:3] if s.story == 'hero' else [])])
             tr.add(v, dict(dark=lambda: A.s_impact(.32), isekai=A.s_heart, hero=A.s_stone)[s.story](), .6)
         s.d['taps'] = hits; return at
 

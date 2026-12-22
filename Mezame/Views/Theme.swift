@@ -66,7 +66,7 @@ struct Ruby: View {
                 HStack(spacing: 0) {
                     ForEach(Array(ruby.enumerated()), id: \.offset) { _, c in Text(String(c)).frame(maxWidth: .infinity) }
                 }
-                .frame(width: wide)
+                .frame(minWidth: wide > 300 ? 0 : wide, idealWidth: wide, maxWidth: wide)  // a long title shrinks to fit a small phone
             } else {
                 Text(ruby)
             }
@@ -200,7 +200,7 @@ private struct Turning: ViewModifier {
     func body(content: Content) -> some View {
         content
             .rotationEffect(.degrees(on ? 360 : 0))
-            .animation(still ? nil : .linear(duration: seconds).repeatForever(autoreverses: false), value: on)
+            .animation(still ? nil : .linear(duration: seconds).repeatForever(autoreverses: false).paced, value: on)
             .onAppear { on = !still }
     }
 }

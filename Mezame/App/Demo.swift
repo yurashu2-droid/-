@@ -20,13 +20,16 @@ enum Demo {
     /// The ring starts on a whole minute, so the clock on screen and the seconds agree.
     private static let ringStart = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 60).rounded(.down) * 60)
     static let slow = max(1, UserDefaults.standard.double(forKey: "slow"))
-    private static let segs = (UserDefaults.standard.string(forKey: "segs") ?? "0:0").split(separator: ",")
+    private static let segs = (UserDefaults.standard.string(forKey: "segs") ?? "0:\(UserDefaults.standard.double(forKey: "at"))").split(separator: ",")
         .map { $0.split(separator: ":").compactMap { Double($0) } }
     private static var begin: Date?
+    static var filming: Bool { scene == "ring" }
+    /// Hundredths of a second into the finished video.
+    static var frame: Int { min(1023, begin.map { Int(Date().timeIntervalSince($0) / slow * 100) } ?? 0) }
 
-    /// The time to show while filming a ring.
+    /// The time to show while filming a ring, or in a still of one.
     static var now: Date? {
-        guard scene == "ring" else { return nil }
+        guard filming || scene == "still" else { return nil }
         let t = begin.map { Date().timeIntervalSince($0) / slow } ?? 0
         guard let i = segs.lastIndex(where: { $0[0] <= t }) else { return ringStart }
         let a = segs[i], b = i + 1 < segs.count ? segs[i + 1] : [a[0] + 1, a[1] + 1]
@@ -38,7 +41,7 @@ enum Demo {
     static func prepare() {
         guard active else { return }
         let clock = (args.string(forKey: "clock") ?? "6:30").split(separator: ":").compactMap { Int($0) }
-        let base = scene == "ring" ? ringStart : Date().addingTimeInterval(-args.double(forKey: "at"))
+        let base = ringStart
         var shift = (clock[0] * 3600 + clock[1] * 60 - Int(base.timeIntervalSince1970) / 60 * 60 % 86400) % 86400
         if shift > 43200 { shift -= 86400 } else if shift < -43200 { shift += 86400 }
         NSTimeZone.default = TimeZone(secondsFromGMT: shift) ?? .current
@@ -60,15 +63,15 @@ enum Demo {
     static func run(_ store: AppStore) async {
         var instant = Transaction()
         instant.disablesAnimations = true
-        defer { Task { try? await Task.sleep(for: .seconds(2)); try? Data().write(to: readyURL) } }
+        defer { Task { try? await Task.sleep(for: .seconds(3)); try? Data().write(to: readyURL) } }
         switch scene {
         case "collection": withTransaction(instant) { store.path = [.collection] }
         case "setup": withTransaction(instant) { store.path = [.setup] }
         case "offer": withTransaction(instant) { store.path = [.story(story)] }
         case "still", "end":
             guard let scenario = store.scenario(story) else { return }
-            let start = Date().addingTimeInterval(-args.double(forKey: "at"))
-            store.ring = RingSession(alarmID: nil, scenario: scenario, ringStart: start, snoozes: 0, isTest: false)
+            begin = Date()
+            store.ring = RingSession(alarmID: nil, scenario: scenario, ringStart: ringStart, snoozes: 0, isTest: false)
         case "ring":
             // A plain green screen until the moment of the ring marks 0 seconds in the recording.
             DemoCover.State.shared.on = true
@@ -114,7 +117,7 @@ enum Demo {
 
     private static var logURL: URL { URL.documentsDirectory.appending(path: "demo.json") }
 
-    /// Appears two seconds after the scene does: the recording script waits for it before taking a picture.
+    /// Appears three seconds after the scene does: the recording script waits for it before taking a picture.
     private static var readyURL: URL { URL.documentsDirectory.appending(path: "demo-ready") }
 
     /// Tells the recording script when the wake happened and where the taps were.
@@ -122,6 +125,25 @@ enum Demo {
         guard active else { return }
         let log: [String: Any] = ["elapsed": result.elapsed, "ending": result.ending.id, "taps": taps]
         try? JSONSerialization.data(withJSONObject: log).write(to: logURL)
+    }
+}
+
+/// The video's clock as a bar code on the last points of the screen, where the finished video has already cut the
+/// phone off. The simulator stalls now and then, so this is the only sure way to know what a recorded frame shows.
+/// Read by Marketing/short02/timecode.py.
+struct TimeStrip: View {
+    var body: some View {
+        TimelineView(.animation) { _ in
+            let n = Demo.frame
+            HStack(spacing: 0) {
+                ForEach(0..<12, id: \.self) { i in
+                    (i == 0 || (i < 11 && n >> (i - 1) & 1 == 1) ? Color.white : Color.black).frame(width: 16, height: 6)
+                }
+            }
+        }
+        .frame(width: 192, height: 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

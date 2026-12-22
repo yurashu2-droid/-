@@ -23,6 +23,9 @@ struct RingFlowView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        #if DEBUG
+        .overlay { if Demo.filming { TimeStrip() } }
+        #endif
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             #if DEBUG
@@ -101,8 +104,11 @@ struct RingingView: View {
         let burn = min(1, max(0, (elapsed - scenario.zones[2] + 12) / 12))
         return ZStack(alignment: .bottom) {
             if scenario.id == .hero {
-                palette.main
-                Rays(count: 22, width: 0.09).fill(palette.deep).turning(every: 200).scaleEffect(1.4)
+                // Drawn once into a square that still covers the corners when turned, then only turned.
+                let side = hypot(size.width, size.height)
+                palette.main.overlay {
+                    Rays(count: 22, width: 0.09).fill(palette.deep).frame(width: side, height: side).drawingGroup().turning(every: 200)
+                }
             } else {
                 palette.ground
             }
@@ -125,7 +131,7 @@ struct RingingView: View {
         let line = scenario.subtitle(at: store.audio.dramaTime).current
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                Outlined(text: Self.clock.string(from: session.ringStart), font: Font.clockName, size: 70, fill: ink, line: halo, width: 8, tight: true)
+                Outlined(text: Self.clock.string(from: Pace.now), font: Font.clockName, size: 70, fill: ink, line: halo, width: 8, tight: true)
                     .padding(.top, 6)
                 Spacer()
                 VStack(alignment: .trailing, spacing: -2) {

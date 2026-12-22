@@ -107,7 +107,7 @@ struct RingArt: View {
     private var disc: some View {
         ZStack {
             Circle().fill(palette.main)
-            Rays(count: 26, width: 0.09).fill(palette.deep).turning(every: 160).clipShape(Circle())
+            Rays(count: 26, width: 0.09).fill(palette.deep).drawingGroup().turning(every: 160).clipShape(Circle())
         }
     }
 

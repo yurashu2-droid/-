@@ -83,6 +83,9 @@ struct RingingView: View {
         .onAppear {
             store.audio.startDrama(scenario, ringStart: session.ringStart)
             game.begin(audio: store.audio, onDone: onCleared)
+            #if DEBUG
+            Demo.autoplay(game)
+            #endif
         }
         .onDisappear { game.end() }
     }

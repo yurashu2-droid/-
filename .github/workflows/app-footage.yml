@@ -1,0 +1,49 @@
+# 本物のアプリ画面を録画し、Marketing/footage に保存する（動画とApp Store用スクリーンショットの素材）
+name: Record app footage
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, master]
+    paths: [".github/workflows/app-footage.yml", "Tools/record_app.sh", "Mezame/App/Demo.swift"]
+concurrency:
+  group: app-footage-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  record:
+    strategy:
+      fail-fast: false
+      matrix:
+        clips: ["mon tue wed", "thu fri", "sat sun", "stills"]
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+      - run: bash Tools/record_app.sh out ${{ matrix.clips }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: footage-${{ strategy.job-index }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 3
+  save:
+    needs: record
+    if: github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # 録画を作業ブランチに保存する
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref_name }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: footage-*, path: Marketing/footage, merge-multiple: true }
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Marketing/footage
+          git diff --cached --quiet && exit 0
+          git commit -m "アプリ画面の録画を更新"
+          git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"

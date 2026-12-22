@@ -47,6 +47,9 @@ final class AppStore: ObservableObject {
     private var observer: NSObjectProtocol?
 
     init() {
+        #if DEBUG
+        Demo.prepare()
+        #endif
         plan = Repository.plan
         collection = Repository.collection
         settings = Repository.settings
@@ -211,8 +214,12 @@ final class AppStore: ObservableObject {
         if let id = session.alarmID, WakeMailbox.registered(id: id)?.plan?.weekdays.isEmpty == true, id != plan.id {
             WakeMailbox.remove(id)
         }
-        return WakeResult(scenario: session.scenario, ending: ending, elapsed: elapsed, score: score,
-                          isNew: isNew, recorded: recorded, wokeAt: now)
+        let result = WakeResult(scenario: session.scenario, ending: ending, elapsed: elapsed, score: score,
+                                isNew: isNew, recorded: recorded, wokeAt: now)
+        #if DEBUG
+        Demo.finished(result)
+        #endif
+        return result
     }
 
     func closeRing(showCollection: Bool = false) {

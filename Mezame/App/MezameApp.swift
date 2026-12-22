@@ -10,7 +10,12 @@ struct MezameApp: App {
             RootView()
                 .environmentObject(store)
                 .preferredColorScheme(.dark)
-                .task { await store.start() }
+                .task {
+                    #if DEBUG
+                    if Demo.active { return await Demo.run(store) }
+                    #endif
+                    await store.start()
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { store.becameActive() }
                 }
@@ -59,6 +64,9 @@ struct RootView: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: store.notice)
+        #if DEBUG
+        .overlay { DemoCover() }
+        #endif
     }
 }
 

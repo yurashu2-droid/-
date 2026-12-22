@@ -14,7 +14,17 @@ final class AudioDirector: ObservableObject {
     private var scenario: Scenario?
     private var ringStart = Date()
 
+    /// Recording runs on machines without a sound device.
+    private var silent: Bool {
+        #if DEBUG
+        return Demo.active
+        #else
+        return false
+        #endif
+    }
+
     init() {
+        guard !silent else { return }
         for name in ["sfx_hit", "sfx_perfect", "sfx_miss", "sfx_heart", "sfx_beep", "sfx_stone", "sfx_shatter", "sfx_awaken"] {
             guard let url = Bundle.main.url(forResource: name, withExtension: "wav") else { continue }
             // A few players per sound so fast taps can overlap.
@@ -27,6 +37,7 @@ final class AudioDirector: ObservableObject {
     }
 
     private func activateSession() {
+        guard !silent else { return }
         // .playback keeps the drama audible with the silent switch on — this is an alarm.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -37,7 +48,7 @@ final class AudioDirector: ObservableObject {
         activateSession()
         self.scenario = scenario
         self.ringStart = ringStart
-        if let url = Bundle.main.url(forResource: "\(scenario.id.rawValue)_drama", withExtension: "m4a"),
+        if !silent, let url = Bundle.main.url(forResource: "\(scenario.id.rawValue)_drama", withExtension: "m4a"),
            let player = try? AVAudioPlayer(contentsOf: url) {
             player.prepareToPlay()
             player.currentTime = scenario.dramaTime(elapsed: Date().timeIntervalSince(ringStart))
@@ -75,7 +86,7 @@ final class AudioDirector: ObservableObject {
 
     func playEnding(_ ending: Ending) {
         activateSession()
-        guard let url = Bundle.main.url(forResource: ending.id, withExtension: "m4a"),
+        guard !silent, let url = Bundle.main.url(forResource: ending.id, withExtension: "m4a"),
               let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
         clip = player

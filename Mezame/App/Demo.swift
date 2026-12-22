@@ -1,0 +1,102 @@
+#if DEBUG
+import SwiftUI
+
+/// Plays the app by itself so real screens can be recorded for the store page and videos
+/// (see Tools/record_app.sh). Debug builds only: a release build contains none of this.
+///
+/// Launch arguments: `-demo ring|home|collection -story dark -wake 24 -clock 6:30 -have isekai_3:14,dark_2:24`
+@MainActor
+enum Demo {
+    private static var args: UserDefaults { .standard }
+    static let scene = UserDefaults.standard.string(forKey: "demo")
+    static var active: Bool { scene != nil }
+    private static var story: ScenarioID { args.string(forKey: "story").flatMap(ScenarioID.init(rawValue:)) ?? .dark }
+    private static var wake: Double { args.double(forKey: "wake") }
+
+    /// The ring starts on a whole minute, so the clock on screen and the seconds agree.
+    private static let ringStart = Date(timeIntervalSince1970: ((Date().timeIntervalSince1970 + 5) / 60).rounded(.up) * 60)
+    private static var taps: [[Double]] = []
+
+    /// Sets the clock and the saved state before the store reads them.
+    static func prepare() {
+        guard active else { return }
+        let clock = (args.string(forKey: "clock") ?? "6:30").split(separator: ":").compactMap { Int($0) }
+        let base = scene == "ring" ? ringStart : Date()
+        var shift = (clock[0] * 3600 + clock[1] * 60 - Int(base.timeIntervalSince1970) / 60 * 60 % 86400) % 86400
+        if shift > 43200 { shift -= 86400 } else if shift < -43200 { shift += 86400 }
+        NSTimeZone.default = TimeZone(secondsFromGMT: shift) ?? .current
+
+        Repository.plan = AlarmPlan(weekdays: [1, 2, 3, 4, 5, 6, 7], enabled: true, scenario: story)
+        var collection = EndingCollection()
+        let have = (args.string(forKey: "have") ?? "").split(separator: ",").map { $0.split(separator: ":") }
+        let today = Calendar.current.date(bySettingHour: 6, minute: 30, second: 0, of: base) ?? base
+        for (i, item) in have.enumerated() where item.count == 2 {
+            let ago = have.count - i - (scene == "ring" ? 0 : 1), seconds = Double(item[1]) ?? 0
+            collection.records[String(item[0])] = EndingRecord(
+                firstAt: today.addingTimeInterval(seconds - Double(ago) * 86400), count: 1, bestElapsed: seconds)
+        }
+        Repository.collection = collection
+        try? FileManager.default.removeItem(at: logURL)
+    }
+
+    static func run(_ store: AppStore) async {
+        switch scene {
+        case "collection": store.path = [.collection]
+        case "ring":
+            // A plain green screen until the exact moment of the ring marks 0 seconds in the recording.
+            DemoCover.State.shared.on = true
+            try? await Task.sleep(for: .seconds(max(0, ringStart.timeIntervalSinceNow)))
+            guard let scenario = store.scenario(story) else { return }
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) {
+                store.ring = RingSession(alarmID: nil, scenario: scenario, ringStart: ringStart, snoozes: 0, isTest: false)
+            }
+        default: break
+        }
+    }
+
+    /// Clears the mini-game so that the wake lands on `-wake` seconds.
+    static func autoplay(_ game: MiniGame) {
+        guard scene == "ring" else { return }
+        let pad = CGSize(width: 132, height: 132)
+        let lead = game.kind == .seal ? 3.2 : game.period * 4
+        Task { @MainActor in
+            var last = -9.0
+            while !game.done {
+                let now = Date().timeIntervalSince(ringStart)
+                let ready = game.kind == .seal ? now - last >= 0.29 : (game.phase < 0.12 && now - last > game.period * 0.6)
+                if now >= wake - 0.9 - lead, ready {
+                    last = now
+                    let at = game.kind == .seal ? CGPoint(x: game.target.x * pad.width, y: game.target.y * pad.height)
+                                                : CGPoint(x: pad.width / 2, y: pad.height / 2)
+                    taps.append([now, at.x / pad.width, at.y / pad.height])
+                    game.tap(at: at, in: pad)
+                }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+        }
+    }
+
+    private static var logURL: URL { URL.documentsDirectory.appending(path: "demo.json") }
+
+    /// Tells the recording script when the wake happened and where the taps were.
+    static func finished(_ result: WakeResult) {
+        guard active else { return }
+        let log: [String: Any] = ["elapsed": result.elapsed, "ending": result.ending.id, "taps": taps]
+        try? JSONSerialization.data(withJSONObject: log).write(to: logURL)
+    }
+}
+
+struct DemoCover: View {
+    @MainActor final class State: ObservableObject {
+        static let shared = State()
+        @Published var on = false
+    }
+    @ObservedObject private var state = State.shared
+
+    var body: some View {
+        if state.on { Color(red: 0, green: 1, blue: 0).ignoresSafeArea() }
+    }
+}
+#endif

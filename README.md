@@ -27,6 +27,18 @@
 - スヌーズは5分ごとに3回まで使えます。一度でもスヌーズした朝は、★までしか手に入りません
 - テストで鳴らしたときは記録に入りません。設定で記録するように変えられます
 
+## 物語の購入
+
+| 物語 | 使い方 |
+|---|---|
+| 闇落ちからの目覚め | 無料 |
+| 異世界転生／英雄の目覚め | 買い切り（App内課金）。買う前にアプリの中でためしに鳴らせます |
+
+- 購入の判定ルールは `Mezame/Core/StoryAccess.swift`、StoreKitとのやりとりは `Mezame/Services/StoryStore.swift` にあります
+- 設定済みのアラームは、購入を確認できないとき（通信なし、返金など）でも鳴ります
+- 製品IDの登録と提出用の文章は `Docs/AppStore.md` にまとめています
+- App Store Connectに製品を登録するまでは、価格の代わりに「有料」と表示され、購入はできません
+
 ## フォルダ構成
 
 ```text
@@ -37,6 +49,8 @@ Mezame/Views      画面：ホーム、物語選択、時刻設定、記録、�
 Mezame/Resources  scenarios.json、ドラマ音声、結末の音声、効果音、アイコン
 Content           台本（script.json）と、セリフ音声の元ファイル（voice/）
 Tools             音声・アイコン・Xcodeプロジェクトの生成、IPAのビルドと検査
+Docs              App Store提出用の文章と確認リスト
+Marketing         ショート動画の元データ（`bash Marketing/short01/make.sh` で作り直せる）
 ```
 
 ## 音声を作り直す（Windows）
@@ -54,7 +68,7 @@ python -I Tools\generate_project.py   # リソースを増やしたり減らし�
 
 ## iPhone用のIPAを作る
 
-このリポジトリをGitHubに置き、**Actions → Build unsigned iOS IPA → Run workflow** を実行します。`main` か `master` にpushしたときも自動で走ります。
+このリポジトリをGitHubに置き、**Actions → Build unsigned iOS IPA → Run workflow** を実行します。`main` か `master` にpushしたときも自動で走ります。ほかのブランチで実行した場合は、ビルドとテストだけを行い、公開中のIPAは変わりません。
 
 成功すると、最新のIPAが次のURLに置かれます。ログインなしでダウンロードできます。iLoaderで署名してインストールしてください。
 
@@ -66,14 +80,15 @@ Macがある場合は `bash Tools/build_unsigned.sh` でも作れます。Xcode 
 
 ## 確認できていること・いないこと
 
-**確認済み（Windows上）**
+**確認済み**
 - 音声：セリフ74本の生成、ドラマ3本・結末12本・効果音8種の書き出し
 - 字幕のタイミングが台本とずれていないこと（最大0.4秒）
-- Xcodeプロジェクトの生成と、Swiftファイルの括弧の対応
+- Xcode 26でのビルドと、IPAの中身の検査（GitHub Actions）
+- `swift test` 13件（結末の判定、アラーム時刻、記録、購入のルール）
 
 **未確認**
-- **Swiftのコンパイル**（このPCにXcodeがないため）。最初のビルドで直しが必要になる可能性があります
-- `swift test`
 - 実機でのアラーム、ロック画面からの起動、音量、ミニゲームの手触り
+- 物語の購入・復元（App Store Connectへの製品登録とTestFlightが必要）
+- 物語を選ぶ画面の新しい表示（価格、「ためしに鳴らす」）の実機での見た目
 
 対応OSはiOS 17以降です。iOS 26以降はAlarmKitで鳴らします。iOS 17〜18は通知で代用するため、サイレントモードや集中モードでは鳴らないことがあります。慣れるまでは、標準の時計アプリにも予備のアラームを入れておいてください。

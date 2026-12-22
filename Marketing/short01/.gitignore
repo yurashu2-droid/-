@@ -1,0 +1,7 @@
+node_modules/
+package-lock.json
+audio.wav
+timeline.js
+list.txt
+prev/
+*.mp4
